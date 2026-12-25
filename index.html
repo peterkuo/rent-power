@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="description" content="RentPower — Check Taiwan rental electricity rates against Taipower's 6-tier progressive tariff and generate clean LINE/social comparison cards offline.">
+  <meta name="apple-mobile-web-app-title" content="RentPower">
+  <meta name="application-name" content="RentPower">
+  <title>RentPower — Taiwan Rent Electricity Auditor</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z" fill="#fffbeb" stroke="#fffbeb"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <strong dir="ltr">RentPower</strong>
+            <span class="brand-sub" data-text="brandSub">Taiwan Rent Electricity Auditor</span>
+          </div>
+        </div>
+        <div class="brand-meta" dir="ltr">
+          <small id="version">v001</small>
+          <span class="beta-badge">Beta</span>
+          <span class="author-tag">by TaiOne</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="law-pill" id="openLawBtn" aria-haspopup="dialog">
+          <span aria-hidden="true">⚖️</span>
+          <span data-text="lawBtn">2024 Rule</span>
+        </button>
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero-header">
+      <h1 class="hero-title" data-text="heroTitle">Is NT$6/kWh overcharging your Taiwan rent?</h1>
+      <p class="hero-sub" data-text="heroSub">Enter meter readings to break down Taipower's 6 progressive tiers in seconds and export a polite verification card.</p>
+      <div class="preset-strip" id="presetStrip">
+        <button type="button" class="preset-btn active" data-preset="taipeiSummer" data-text="presetTaipei">🔥 Taipei Suite (Jul–Aug)</button>
+        <button type="button" class="preset-btn" data-preset="winterCozy" data-text="presetWinter">❄️ Cozy Winter Studio</button>
+        <button type="button" class="preset-btn" data-preset="rooftopHot" data-text="presetRooftop">🥵 West-Facing AC Blast</button>
+        <button type="button" class="preset-btn" data-preset="fairLandlord" data-text="presetFair">✨ Fair Taipower Landlord</button>
+      </div>
+    </section>
+
+    <div class="grid">
+      <aside class="sticky-col">
+        <div class="card">
+          <div class="card-title">
+            <span data-text="inputCardTitle">🔌 Bill &amp; Meter Settings</span>
+            <select id="tariffSelect" class="tariff-select" aria-label="Tariff schedule">
+              <option value="2025" data-text="tariff2025">2025/10 Current</option>
+              <option value="2024" data-text="tariff2024">2024/04 Legacy</option>
+            </select>
+          </div>
+
+          <div class="segment" id="modeSegment">
+            <button type="button" class="active" data-mode="meter" data-text="modeMeter">Meter Diff</button>
+            <button type="button" data-mode="direct" data-text="modeDirect">Total kWh</button>
+          </div>
+
+          <div id="meterInputs" class="field-group">
+            <div class="field-label">
+              <span data-text="meterLabel">Previous → Current Reading</span>
+              <span class="field-hint" data-text="meterHint">Match sub-meter photos</span>
+            </div>
+            <div class="meter-row">
+              <div class="input-wrap">
+                <input type="number" id="prevMeter" value="4120" min="0" step="1" inputmode="decimal" aria-label="Previous meter reading">
+              </div>
+              <div class="meter-arrow" aria-hidden="true">→</div>
+              <div class="input-wrap">
+                <input type="number" id="currMeter" value="4640" min="0" step="1" inputmode="decimal" aria-label="Current meter reading">
+              </div>
+            </div>
+          </div>
+
+          <div id="directInputs" class="field-group" hidden>
+            <div class="field-label">
+              <span data-text="directLabel">Total Electricity Usage</span>
+              <span class="field-hint" data-text="directHint">Drag slider to test</span>
+            </div>
+            <div class="input-wrap has-suffix">
+              <input type="number" id="directKwh" value="520" min="0" max="10000" step="10" inputmode="decimal" aria-label="Total kWh">
+              <span class="input-suffix" data-text="unitKwh">kWh</span>
+            </div>
+            <input type="range" id="kwhSlider" min="50" max="1500" step="10" value="520" aria-label="kWh slider">
+          </div>
+
+          <div class="kwh-summary-bar" id="kwhSummaryBar" role="status" aria-live="polite">
+            <span id="kwhSummaryLabel">Usage this period</span>
+            <span class="num"><span class="kwh-big" id="totalKwhDisplay">520</span> <span data-text="unitKwh">kWh</span></span>
+          </div>
+
+          <div class="field-group field-spacer">
+            <div class="field-label">
+              <span data-text="seasonLabel">Billing Season</span>
+              <span class="field-hint" data-text="seasonHint">Jun 1–Sep 30 is summer</span>
+            </div>
+            <div class="segment season" id="seasonSegment">
+              <button type="button" class="active" data-season="summer" data-text="seasonSummer">☀️ Summer (Jun–Sep)</button>
+              <button type="button" data-season="nonSummer" data-text="seasonNonSummer">🍃 Non-Summer (Oct–May)</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">
+              <span data-text="cycleLabel">Billing Cycle</span>
+              <span class="field-hint" data-text="cycleHint">Taipower bills every 2 months</span>
+            </div>
+            <div class="segment" id="cycleSegment">
+              <button type="button" class="active" data-cycle="bimonthly" data-text="cycleBimonthly">📅 Bi-monthly (2 mo)</button>
+              <button type="button" data-cycle="monthly" data-text="cycleMonthly">🗓️ Monthly (1 mo)</button>
+            </div>
+          </div>
+
+          <div class="field-group field-tight">
+            <div class="field-label">
+              <span data-text="rateLabel">Landlord Rate</span>
+              <span class="field-hint" data-text="rateHint">From your lease</span>
+            </div>
+            <div class="input-wrap has-prefix has-suffix-wide">
+              <span class="input-prefix">$</span>
+              <input type="number" id="landlordRate" value="6.0" min="0" max="30" step="0.1" inputmode="decimal" aria-label="Landlord rate per kWh">
+              <span class="input-suffix" data-text="unitPerKwh">NT$/kWh</span>
+            </div>
+            <div class="quick-rates" id="quickRates">
+              <button type="button" class="rate-chip" data-rate="5.0">$5.0</button>
+              <button type="button" class="rate-chip" data-rate="5.5">$5.5</button>
+              <button type="button" class="rate-chip active" data-rate="6.0">$6.0</button>
+              <button type="button" class="rate-chip" data-rate="6.5">$6.5</button>
+              <button type="button" class="rate-chip" data-rate="7.0">$7.0</button>
+            </div>
+          </div>
+
+          <div class="shared-box">
+            <label class="switch-row" for="sharedToggle">
+              <div>
+                <div class="switch-text" data-text="sharedTitle">🏢 Simulate shared main meter</div>
+                <div class="switch-sub" data-text="sharedSub">Test "whole-floor tiers push the rate up"</div>
+              </div>
+              <span class="toggle">
+                <input type="checkbox" id="sharedToggle">
+                <span class="toggle-slider"></span>
+              </span>
+            </label>
+            <div class="shared-controls" id="sharedControls" hidden>
+              <div class="shared-header">
+                <span data-text="roomsLabel">Suites sharing this meter (similar usage)</span>
+                <strong class="num" id="roomCountLabel">4 suites</strong>
+              </div>
+              <input type="range" id="roomCount" min="2" max="8" step="1" value="4" aria-label="Number of suites sharing meter">
+              <p class="shared-hint" id="sharedHint"></p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="results-col">
+        <div class="card result-hero overcharged" id="resultHero">
+          <div class="status-badge" id="statusBadge">🚨 Overcharge detected</div>
+          <div class="verdict-main">
+            <div>
+              <div class="verdict-diff-label" id="verdictLabel">Extra paid vs. Taipower tiers</div>
+              <div class="verdict-amount-row">
+                <span class="verdict-diff-amount num" id="diffAmount">$1,979</span>
+                <span class="verdict-pct num" id="diffPct">+173%</span>
+              </div>
+            </div>
+            <div class="fun-equiv" id="funEquiv">🧋 ≈ 28 large boba teas</div>
+          </div>
+
+          <div class="compare-grid">
+            <div class="compare-box landlord">
+              <div class="compare-label" data-text="landlordBoxLabel">Landlord Charge</div>
+              <div class="compare-money num" id="landlordTotal">$3,120</div>
+              <div class="compare-unit num" id="landlordAvg">NT$6.00 × 520 kWh</div>
+              <div class="bar-track">
+                <div class="bar-fill landlord" id="landlordBar"></div>
+              </div>
+            </div>
+            <div class="compare-box taipower">
+              <div class="compare-label" id="taipowerBoxLabel">Taipower Progressive Total</div>
+              <div class="compare-money num" id="taipowerTotal">$1,141</div>
+              <div class="compare-unit num" id="taipowerAvg">Avg NT$2.19/kWh</div>
+              <div class="bar-track">
+                <div class="bar-fill taipower" id="taipowerBar"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="law-callout">
+            <span aria-hidden="true">⚖️</span>
+            <p id="lawCalloutText"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span data-text="tierTitle">📊 Taipower 6-Tier Breakdown</span>
+            <span class="card-badge" id="tierCycleBadge">2025/10 · Summer · Bi-monthly</span>
+          </div>
+          <div class="tier-list" id="tierList"></div>
+          <p class="tier-footnote" id="tierFootnote"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-studio-head">
+            <div class="card-title card-title-inline">
+              <span data-text="studioTitle">🎨 Export Verification Card</span>
+            </div>
+            <div class="segment studio-segment" id="cardStyleSegment">
+              <button type="button" class="active" data-style="polite" data-text="stylePolite">🤝 Polite Landlord Check</button>
+              <button type="button" data-style="social" data-text="styleSocial">🔥 Social / Threads Card</button>
+            </div>
+          </div>
+
+          <div class="studio-grid">
+            <div class="canvas-preview-wrap">
+              <canvas id="shareCanvas" width="1080" height="1350"></canvas>
+            </div>
+            <div class="copy-box">
+              <div class="field-label field-tight">
+                <span id="msgLabel">Ready-to-paste LINE message</span>
+                <span class="field-hint" data-text="msgHint">Editable</span>
+              </div>
+              <textarea id="shareText" class="msg-textarea" aria-label="Share message"></textarea>
+              <div class="action-row">
+                <button type="button" class="btn btn-primary" id="downloadBtn" data-text="downloadCard">📥 Download HD PNG</button>
+                <button type="button" class="btn btn-secondary" id="copyBtn" data-text="copyText">📋 Copy Message</button>
+              </div>
+              <p class="card-note" data-text="privacyNote">100% calculated in your browser. Meter readings never leave your device.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="site-footer" data-text="footerDisclaimer">
+      RentPower provides reference estimates using Taipower non-TOU residential progressive tariffs (excludes shared building fees and contract capacity charges).
+    </footer>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+    <p data-text="helpIntro"></p>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="rent-power.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <p class="beta-note" data-text="betaNotice"></p>
+    <footer class="dialog-footer">
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      <a href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="directoryLink" class="dir-link">More free tools</a>
+    </footer>
+  </dialog>
+
+  <dialog id="lawDialog" aria-labelledby="lawModalTitle">
+    <form method="dialog" class="dialog-head">
+      <h2 id="lawModalTitle" data-text="lawTitle">⚖️ 2024 Taiwan Rental Electricity Rule</h2>
+      <button id="closeLawIcon" type="submit" aria-label="Close">×</button>
+    </form>
+    <ul class="law-list" id="lawList"></ul>
+    <form method="dialog">
+      <button type="submit" class="modal-close" id="closeLawBtn" data-text="lawAck">Got it</button>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
