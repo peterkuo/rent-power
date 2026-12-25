@@ -59,6 +59,7 @@ html, body {
 .num {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+  unicode-bidi: isolate;
 }
 
 button, select, input, textarea {
@@ -398,6 +399,17 @@ button, select, input, textarea {
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
+.segment.season {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.segment.season button {
+  font-size: 12.5px;
+  padding: 6px 6px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .segment.season button.active[data-season="summer"] {
   color: #b45309;
   background: var(--amber-soft);
@@ -408,6 +420,93 @@ button, select, input, textarea {
   color: var(--green-dark);
   background: var(--green-soft);
   box-shadow: 0 2px 6px rgba(16, 185, 129, 0.18);
+}
+
+.segment.season button.active[data-season="split"] {
+  color: #0f766e;
+  background: linear-gradient(135deg, #fffbeb 0%, #ecfdf5 100%);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.16);
+}
+
+.split-controls {
+  margin-top: -4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1px dashed #cbd5e1;
+}
+
+.date-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="date"]:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.split-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.split-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.split-chip:hover {
+  border-color: var(--green);
+  color: var(--green-dark);
+}
+
+.split-chip.active {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.split-summary {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f766e;
+  line-height: 1.45;
+}
+
+.split-summary.error {
+  color: var(--red-dark);
 }
 
 /* Form Controls */
@@ -494,8 +593,8 @@ input[type="number"]:focus {
 }
 
 .has-prefix input[type="number"] { padding-inline-start: 28px; }
-.has-suffix input[type="number"] { padding-inline-end: 50px; }
-.has-suffix-wide input[type="number"] { padding-inline-end: 78px; }
+.has-suffix input[type="number"] { padding-inline-end: 56px; }
+.has-suffix-wide input[type="number"] { padding-inline-end: 82px; }
 
 .kwh-summary-bar {
   margin-top: 10px;

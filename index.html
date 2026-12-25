@@ -38,7 +38,7 @@
           </div>
         </div>
         <div class="brand-meta" dir="ltr">
-          <small id="version">v001</small>
+          <small id="version">v002</small>
           <span class="beta-badge">Beta</span>
           <span class="author-tag">by TaiOne</span>
         </div>
@@ -121,8 +121,29 @@
               <span class="field-hint" data-text="seasonHint">Jun 1–Sep 30 is summer</span>
             </div>
             <div class="segment season" id="seasonSegment">
-              <button type="button" class="active" data-season="summer" data-text="seasonSummer">☀️ Summer (Jun–Sep)</button>
-              <button type="button" data-season="nonSummer" data-text="seasonNonSummer">🍃 Non-Summer (Oct–May)</button>
+              <button type="button" class="active" data-season="summer" data-text="seasonSummer">☀️ Summer</button>
+              <button type="button" data-season="nonSummer" data-text="seasonNonSummer">🍃 Non-Summer</button>
+              <button type="button" data-season="split" data-text="seasonSplit">🌗 Split</button>
+            </div>
+            <div class="split-controls" id="splitControls" hidden>
+              <div class="field-label field-tight">
+                <span data-text="splitLabel">Billing Period (Inclusive)</span>
+                <span class="field-hint" data-text="splitHint">Jun 1–Sep 30 = summer</span>
+              </div>
+              <div class="date-row">
+                <div class="input-wrap">
+                  <input type="date" id="splitStart" value="2026-09-13" aria-label="Billing start date">
+                </div>
+                <div class="meter-arrow" aria-hidden="true">→</div>
+                <div class="input-wrap">
+                  <input type="date" id="splitEnd" value="2026-11-11" aria-label="Billing end date">
+                </div>
+              </div>
+              <div class="split-presets" id="splitPresets">
+                <button type="button" class="split-chip" data-start="2026-05-15" data-end="2026-07-14" data-text="splitPresetJun">6/1 (5/15–7/14)</button>
+                <button type="button" class="split-chip" data-start="2026-09-13" data-end="2026-11-11" data-text="splitPresetOct">10/1 (9/13–11/11)</button>
+              </div>
+              <p class="split-summary" id="splitSummary" role="status" aria-live="polite"></p>
             </div>
           </div>
 

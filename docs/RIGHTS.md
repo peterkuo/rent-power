@@ -13,7 +13,7 @@
 
 ## 歷史版本
 
-首版為 `v001 · Beta`，`history/index.json` 維持 `[]`。未來發布前由 `tools/history.mjs` 封存已確認的舊版 `offline.html`，隔離 `localStorage` 並移除所有統計與網路呼叫。
+`v002 · Beta` 發布前將由 `tools/history.mjs` 自動封存 `v001` 的 `offline.html` 至 `history/v001.html`，並寫入 `history/index.json`，隔離 `localStorage` 且移除所有統計與網路呼叫。
 
 ## 瀏覽統計（2026-12-25）
 

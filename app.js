@@ -46,6 +46,8 @@ const defaultState = {
   currMeter: 4640,
   directKwh: 520,
   season: 'summer',
+  splitStart: '2026-09-13',
+  splitEnd: '2026-11-11',
   cycle: 'bimonthly',
   landlordRate: 6.0,
   shared: false,
@@ -54,6 +56,31 @@ const defaultState = {
   cardStyle: 'polite'
 };
 
+function parseIsoDate(str) {
+  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+  const [y, m, d] = str.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return dt;
+}
+
+function countSeasonDays(startStr, endStr) {
+  const start = parseIsoDate(startStr);
+  const end = parseIsoDate(endStr);
+  if (!start || !end) return { valid: false, reason: 'invalid', totalDays: 0, summerDays: 0, nonSummerDays: 0 };
+  const totalDays = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+  if (totalDays <= 0) return { valid: false, reason: 'order', totalDays: 0, summerDays: 0, nonSummerDays: 0 };
+  if (totalDays > 366) return { valid: false, reason: 'range', totalDays, summerDays: 0, nonSummerDays: 0 };
+  let summerDays = 0;
+  const cur = new Date(start.getTime());
+  for (let i = 0; i < totalDays; i++) {
+    const mo = cur.getUTCMonth(); // 5=Jun, 6=Jul, 7=Aug, 8=Sep (inclusive)
+    if (mo >= 5 && mo <= 8) summerDays++;
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return { valid: true, reason: '', totalDays, summerDays, nonSummerDays: totalDays - summerDays };
+}
+
 function sanitizeState(raw) {
   if (!raw || typeof raw !== 'object') return { ...defaultState };
   const s = { ...defaultState };
@@ -61,7 +88,9 @@ function sanitizeState(raw) {
   if (Number.isFinite(raw.prevMeter) && raw.prevMeter >= 0) s.prevMeter = Math.min(999999, raw.prevMeter);
   if (Number.isFinite(raw.currMeter) && raw.currMeter >= 0) s.currMeter = Math.min(999999, raw.currMeter);
   if (Number.isFinite(raw.directKwh) && raw.directKwh >= 0) s.directKwh = Math.min(10000, raw.directKwh);
-  if (raw.season === 'summer' || raw.season === 'nonSummer') s.season = raw.season;
+  if (raw.season === 'summer' || raw.season === 'nonSummer' || raw.season === 'split') s.season = raw.season;
+  if (parseIsoDate(raw.splitStart)) s.splitStart = raw.splitStart;
+  if (parseIsoDate(raw.splitEnd)) s.splitEnd = raw.splitEnd;
   if (raw.cycle === 'bimonthly' || raw.cycle === 'monthly') s.cycle = raw.cycle;
   if (Number.isFinite(raw.landlordRate) && raw.landlordRate >= 0) s.landlordRate = Math.min(30, raw.landlordRate);
   if (typeof raw.shared === 'boolean') s.shared = raw.shared;
@@ -114,6 +143,11 @@ const dom = {
   kwhSummaryLabel: el('kwhSummaryLabel'),
   totalKwhDisplay: el('totalKwhDisplay'),
   seasonSegment: el('seasonSegment'),
+  splitControls: el('splitControls'),
+  splitStart: el('splitStart'),
+  splitEnd: el('splitEnd'),
+  splitPresets: el('splitPresets'),
+  splitSummary: el('splitSummary'),
   cycleSegment: el('cycleSegment'),
   landlordRate: el('landlordRate'),
   quickRates: el('quickRates'),
@@ -162,32 +196,39 @@ function activeLang() {
   return langChoice || detectLanguage(navigator.languages, navigator.language);
 }
 
-function isZh() {
-  return activeLang() === 'zh-TW';
+function tr() {
+  return messages[activeLang()] || messages.en;
+}
+
+function fmt(tpl, vars = {}) {
+  return String(tpl).replace(/\{(\w+)\}/g, (_, k) => Object.hasOwn(vars, k) ? vars[k] : '');
 }
 
 function fmtMoney(n) {
-  return '$' + Math.round(n).toLocaleString(isZh() ? 'zh-TW' : 'en-US');
+  return '$' + Math.round(n).toLocaleString('en-US');
 }
 
 function fmtNum(n) {
   const rounded = Math.round(n * 100) / 100;
-  return rounded.toLocaleString(isZh() ? 'zh-TW' : 'en-US');
+  return rounded.toLocaleString('en-US');
 }
 
-function computeTaipower(kwh, season, cycle, tariffKey) {
+function computeTaipower(kwh, season, cycle, tariffKey, splitInfo = null) {
   const mult = cycle === 'bimonthly' ? 2 : 1;
   const tiers = (TARIFFS[tariffKey] || TARIFFS['2025']).tiers;
   let prevMax = 0;
   let total = 0;
   const breakdown = [];
+  const isSplit = season === 'split' && splitInfo && splitInfo.valid && splitInfo.totalDays > 0;
+  const summerRatio = isSplit ? splitInfo.summerDays / splitInfo.totalDays : (season === 'summer' ? 1 : 0);
+  const nonRatio = 1 - summerRatio;
 
   for (let i = 0; i < tiers.length; i++) {
     const t = tiers[i];
     const upper = t.max === Infinity ? Infinity : t.max * mult;
     const lower = prevMax;
     const cap = upper === Infinity ? Infinity : upper - lower;
-    const rate = season === 'summer' ? t.summer : t.nonSummer;
+    const rate = t.summer * summerRatio + t.nonSummer * nonRatio;
     const used = kwh > lower ? (upper === Infinity ? kwh - lower : Math.min(kwh - lower, cap)) : 0;
     const cost = used * rate;
     total += cost;
@@ -200,7 +241,10 @@ function computeTaipower(kwh, season, cycle, tariffKey) {
 
 function calculateAll() {
   const rawKwh = state.mode === 'meter' ? state.currMeter - state.prevMeter : state.directKwh;
-  const valid = rawKwh > 0;
+  const kwhValid = rawKwh > 0;
+  const splitInfo = state.season === 'split' ? countSeasonDays(state.splitStart, state.splitEnd) : null;
+  const datesValid = state.season !== 'split' || splitInfo.valid;
+  const valid = kwhValid && datesValid;
   const kwh = Math.max(0, rawKwh);
   const landlordTotal = kwh * state.landlordRate;
 
@@ -209,61 +253,62 @@ function calculateAll() {
   let displayTotal;
   let displayAvg;
 
-  if (state.shared && kwh > 0) {
+  if (state.shared && kwh > 0 && datesValid) {
     calcKwh = kwh * state.roomCount;
-    tp = computeTaipower(calcKwh, state.season, state.cycle, state.tariff);
+    tp = computeTaipower(calcKwh, state.season, state.cycle, state.tariff, splitInfo);
     displayAvg = tp.avgRate;
     displayTotal = displayAvg * kwh;
   } else {
-    tp = computeTaipower(kwh, state.season, state.cycle, state.tariff);
-    displayTotal = tp.total;
-    displayAvg = tp.avgRate;
+    tp = computeTaipower(datesValid ? kwh : 0, state.season, state.cycle, state.tariff, splitInfo);
+    displayTotal = datesValid ? tp.total : 0;
+    displayAvg = datesValid ? tp.avgRate : 0;
   }
 
   const diff = landlordTotal - displayTotal;
   const pct = displayTotal > 0 ? (diff / displayTotal) * 100 : 0;
-  return { rawKwh, valid, kwh, calcKwh, landlordTotal, taipowerTotal: displayTotal, taipowerAvg: displayAvg, wholeFloorTotal: tp.total, breakdown: tp.breakdown, diff, pct };
+  return { rawKwh, kwhValid, datesValid, splitInfo, valid, kwh, calcKwh, landlordTotal, taipowerTotal: displayTotal, taipowerAvg: displayAvg, wholeFloorTotal: tp.total, breakdown: tp.breakdown, diff, pct };
 }
 
-function tierRangeText(b, zh) {
-  if (b.upper === Infinity) return zh ? `${b.lower + 1} 度以上` : `${b.lower + 1}+ kWh`;
-  return zh ? `${b.lower === 0 ? 1 : b.lower + 1}–${b.upper} 度` : `${b.lower === 0 ? 1 : b.lower + 1}–${b.upper} kWh`;
+function tierRangeText(b, t) {
+  if (b.upper === Infinity) return fmt(t.tierRangeAbove, { n: b.lower + 1, unit: t.unitKwh });
+  return fmt(t.tierRangeSpan, { a: b.lower === 0 ? 1 : b.lower + 1, b: b.upper, unit: t.unitKwh });
 }
 
-function tierLabelText(b, zh) {
-  return zh ? `第 ${b.index + 1} 段` : `Tier ${b.index + 1}`;
+function tierLabelText(b, t) {
+  return fmt(t.tierNameFmt, { n: b.index + 1 });
 }
 
-function getFunEquiv(diff, valid, zh) {
-  if (!valid) return zh ? '💡 請先確認本期用電度數' : '💡 Enter valid kWh usage first';
-  if (Math.abs(diff) <= 30) return zh ? '🤝 金額幾乎與台電一致，這位房東很公道！' : '🤝 Matches Taipower rates — fair landlord!';
-  if (diff < -30) return zh ? `🎉 房東還少收了 ${fmtMoney(Math.abs(diff))}，佛心房東請珍惜！` : `🎉 Under Taipower by ${fmtMoney(Math.abs(diff))} — rare gem!`;
+function seasonLabelText(t, splitInfo, detailed = false) {
+  if (state.season === 'summer') return detailed ? t.seasonRangeSummer : t.seasonNameSummer;
+  if (state.season === 'nonSummer') return detailed ? t.seasonRangeNonSummer : t.seasonNameNonSummer;
+  if (splitInfo && splitInfo.valid) {
+    return fmt(t.splitBadge, { summer: splitInfo.summerDays, non: splitInfo.nonSummerDays });
+  }
+  return t.seasonNameSplit;
+}
+
+function getFunEquiv(diff, valid, t) {
+  if (!valid) return t.funInvalid;
+  if (Math.abs(diff) <= 30) return t.funFair;
+  if (diff < -30) return fmt(t.funUnder, { amount: fmtMoney(Math.abs(diff)) });
   const boba = Math.max(1, Math.round(diff / 70));
   const bento = Math.max(1, Math.round(diff / 120));
   if (diff >= 1200) {
-    return zh ? `🧋 相當於多付了 ${boba} 杯珍奶（或 ${bento} 個雞腿便當）` : `🧋 ≈ ${boba} large boba teas (or ${bento} bento boxes)`;
+    return fmt(t.funBobaBento, { boba, bento });
   }
-  return zh ? `🧋 相當於多付了 ${boba} 杯大杯珍奶` : `🧋 ≈ ${boba} large boba teas`;
+  return fmt(t.funBoba, { boba });
 }
 
 function renderLawModal() {
-  const zh = isZh();
+  const t = tr();
   dom.lawList.replaceChildren();
-  const items = zh
-    ? [
-        ['生效日期：', '2024 年 7 月 15 日起新簽訂或續約之住宅租賃契約適用（舊約不溯及既往，但雙方同意可改約）。'],
-        ['按度計費上限：', '房東每度收費不得超過當期台電電費單之「每度平均電價」（總電費 ÷ 總用電度數）。'],
-        ['非按度計費上限：', '採定額或包租計費者，每期收取總電費不得超過當期台電電費單總額。'],
-        ['公電與透明義務：', '未申辦併入電費單之公電不得額外收取；房東須提供平均電價與用電度數資訊，房客也可向台電「住宅租屋電費查詢專區」自行查核。'],
-        ['違規罰則：', '違反且經限期改正仍拒不改正者，依《消費者保護法》第 56 條之 1 處 3 萬～30 萬元罰鍰；仍不改正者按次處 5 萬～50 萬元。可撥打 1950 或向地方地政局申訴。']
-      ]
-    : [
-        ['Effective date: ', 'Applies to residential leases signed or renewed on or after July 15, 2024 (existing leases are grandfathered unless both sides agree).'],
-        ['Per-kWh cap: ', 'Landlords may not charge more per kWh than the current Taipower bill’s average price per kWh (total bill ÷ total kWh).'],
-        ['Non-metered cap: ', 'If not billed per kWh, total electricity collected may not exceed the Taipower bill total.'],
-        ['Transparency & common area fees: ', 'Common area power not merged into the unit bill cannot be billed separately. Landlords must share usage and average rate info; tenants can also check Taipower’s rental inquiry portal.'],
-        ['Penalties: ', 'Under Article 56-1 of the Consumer Protection Act, failure to correct after notice carries NT$30,000–300,000 fines, escalating to NT$50,000–500,000 per repeat violation. Call 1950 or contact your local Land Administration office.']
-      ];
+  const items = [
+    [t.law1Lead, t.law1Body],
+    [t.law2Lead, t.law2Body],
+    [t.law3Lead, t.law3Body],
+    [t.law4Lead, t.law4Body],
+    [t.law5Lead, t.law5Body]
+  ];
   for (const [lead, body] of items) {
     const li = document.createElement('li');
     const strong = document.createElement('strong');
@@ -274,76 +319,54 @@ function renderLawModal() {
 }
 
 function buildShareText(res) {
-  const zh = isZh();
-  const tariffObj = TARIFFS[state.tariff] || TARIFFS['2025'];
-  const tariffLabel = zh ? tariffObj.labelZh : tariffObj.labelEn;
-  if (!res.valid) {
-    return zh
-      ? '請先輸入大於 0 的本期用電度數（電錶模式下本期度數需大於上期度數），系統會立即為你產生核對文案。'
-      : 'Please enter valid electricity usage greater than 0 kWh to generate your verification message.';
-  }
+  const t = tr();
+  const tariffLabel = state.tariff === '2024' ? t.tariffLabel2024 : t.tariffLabel2025;
+  if (!res.valid) return t.msgInvalid;
 
-  const seasonStr = zh ? (state.season === 'summer' ? '夏月' : '非夏月') : (state.season === 'summer' ? 'Summer' : 'Non-Summer');
-  const cycleStr = zh ? (state.cycle === 'bimonthly' ? '雙月（2個月一期）' : '單月（1個月）') : (state.cycle === 'bimonthly' ? 'Bi-monthly (2 mo)' : 'Monthly (1 mo)');
+  const baseSeason = seasonLabelText(t, res.splitInfo, false);
+  const seasonStr = state.season === 'split' && res.splitInfo?.valid
+    ? t.seasonNameSplit + fmt(t.msgSplitLine, { summer: res.splitInfo.summerDays, non: res.splitInfo.nonSummerDays })
+    : baseSeason;
+  const cycleStr = state.cycle === 'bimonthly' ? t.cycleNameBimonthly : t.cycleNameMonthly;
   const meterLine = state.mode === 'meter'
-    ? (zh ? `電錶度數：${fmtNum(state.prevMeter)} → ${fmtNum(state.currMeter)}（共 ${fmtNum(res.kwh)} 度）` : `Meter: ${fmtNum(state.prevMeter)} → ${fmtNum(state.currMeter)} (${fmtNum(res.kwh)} kWh)`)
-    : (zh ? `本期用電：共 ${fmtNum(res.kwh)} 度` : `Usage: ${fmtNum(res.kwh)} kWh`);
-
-  if (zh) {
-    if (state.cardStyle === 'polite') {
-      const sharedNote = state.shared
-        ? `（即使以整層 ${state.roomCount} 間共用總錶合計 ${fmtNum(res.calcKwh)} 度估算，平均也約 $${res.taipowerAvg.toFixed(2)}/度）`
-        : '';
-      const diffLine = res.diff > 30 ? `\n• 兩者價差約 ${fmtMoney(res.diff)}（約溢收 ${Math.round(res.pct)}%）` : '';
-      return `房東您好，這期電費我剛核對了一下電錶度數，想跟您確認一下計費方式 🙏
-
-📌 本期核對明細（${tariffLabel}・${seasonStr}・${cycleStr}）
-• ${meterLine}
-• 目前收取：每度 $${state.landlordRate.toFixed(1)}，合計 ${fmtMoney(res.landlordTotal)}
-• 台電累進級距試算：平均約 $${res.taipowerAvg.toFixed(2)}/度，合計約 ${fmtMoney(res.taipowerTotal)}${sharedNote}${diffLine}
-
-依內政部 2024/07/15 起租屋電費新制，按度計費不得超過當期台電帳單的「每度平均電價」。方便拍一下這期台電帳單讓我核對平均電價嗎？謝謝房東辛苦處理！`;
-    }
-    return `租屋族快來對帳！這期電費算完真的很有感 ⚡️
-
-🏠 ${tariffLabel}・${seasonStr} ${cycleStr}
-${meterLine}
-💸 房東收一度 $${state.landlordRate.toFixed(1)} ➔ 實付 ${fmtMoney(res.landlordTotal)}
-⚡ 台電法定級距試算 ➔ 其實只要 ${fmtMoney(res.taipowerTotal)}（平均 $${res.taipowerAvg.toFixed(2)}/度）
-${res.diff > 30
-  ? `🚨 單期多付 ${fmtMoney(res.diff)}（溢收 ${Math.round(res.pct)}%）＝ 約 ${Math.max(1, Math.round(res.diff / 70))} 杯珍奶飛了 🧋`
-  : `✨ 房東收費符合台電合理區間，佛心房東值得推！`}
-
-提醒大家 2024/7/15 租屋電費新制已上路，房東不能收超過台電帳單平均電價喔！
-#租屋電費 #台灣租屋 #RentPower`;
-  }
+    ? fmt(t.msgMeterLine, { prev: fmtNum(state.prevMeter), curr: fmtNum(state.currMeter), kwh: fmtNum(res.kwh), unit: t.unitKwh })
+    : fmt(t.msgDirectLine, { kwh: fmtNum(res.kwh), unit: t.unitKwh });
 
   if (state.cardStyle === 'polite') {
-    const sharedNote = state.shared
-      ? ` (even assuming ${state.roomCount} suites share a meter totaling ${fmtNum(res.calcKwh)} kWh, avg ≈ NT$${res.taipowerAvg.toFixed(2)}/kWh)`
+    const shared = state.shared
+      ? fmt(t.msgSharedClause, { rooms: state.roomCount, calc: fmtNum(res.calcKwh), avg: res.taipowerAvg.toFixed(2) })
       : '';
-    const diffLine = res.diff > 30 ? `\n• Difference: approx. ${fmtMoney(res.diff)} (+${Math.round(res.pct)}%)` : '';
-    return `Hi Landlord, I just checked the meter reading for this period and would like to confirm the electricity rate 🙏
-
-📌 Electricity Check (${tariffLabel} · ${seasonStr} · ${cycleStr})
-• ${meterLine}
-• Current charge: NT$${state.landlordRate.toFixed(1)}/kWh → ${fmtMoney(res.landlordTotal)}
-• Taipower progressive estimate: avg NT$${res.taipowerAvg.toFixed(2)}/kWh → ${fmtMoney(res.taipowerTotal)}${sharedNote}${diffLine}
-
-Under Taiwan's 2024/07/15 rental electricity rule, per-kWh charges cannot exceed the Taipower bill's average price per kWh. Could you share a photo of this period's Taipower bill so we can verify? Thank you!`;
+    const diffLine = res.diff > 30
+      ? fmt(t.msgDiffLine, { diff: fmtMoney(res.diff), pct: Math.round(res.pct) })
+      : '';
+    return fmt(t.msgPolite, {
+      tariff: tariffLabel,
+      season: seasonStr,
+      cycle: cycleStr,
+      meter: meterLine,
+      rate: state.landlordRate.toFixed(1),
+      landlord: fmtMoney(res.landlordTotal),
+      avg: res.taipowerAvg.toFixed(2),
+      taipower: fmtMoney(res.taipowerTotal),
+      shared,
+      diffLine
+    });
   }
 
-  return `Checked my Taiwan rental electricity bill and the math is eye-opening ⚡️
-
-🏠 ${tariffLabel} · ${seasonStr} ${cycleStr}
-${meterLine}
-💸 Landlord rate NT$${state.landlordRate.toFixed(1)}/kWh → ${fmtMoney(res.landlordTotal)}
-⚡ Taipower progressive tiers → ${fmtMoney(res.taipowerTotal)} (avg NT$${res.taipowerAvg.toFixed(2)}/kWh)
-${res.diff > 30
-  ? `🚨 Extra paid: ${fmtMoney(res.diff)} (+${Math.round(res.pct)}%) ≈ ${Math.max(1, Math.round(res.diff / 70))} large boba teas 🧋`
-  : `✨ Fair charge matching Taipower tiers!`}
-
-#TaiwanRent #RentPower`;
+  const verdict = res.diff > 30
+    ? fmt(t.msgSocialOver, { diff: fmtMoney(res.diff), pct: Math.round(res.pct), boba: Math.max(1, Math.round(res.diff / 70)) })
+    : t.msgSocialFair;
+  return fmt(t.msgSocial, {
+    tariff: tariffLabel,
+    season: seasonStr,
+    cycle: cycleStr,
+    meter: meterLine,
+    rate: state.landlordRate.toFixed(1),
+    landlord: fmtMoney(res.landlordTotal),
+    taipower: fmtMoney(res.taipowerTotal),
+    avg: res.taipowerAvg.toFixed(2),
+    verdict
+  });
 }
 
 // Safari-safe rounded rect path helper (does not rely on ctx.roundRect)
@@ -365,16 +388,16 @@ function drawShareCanvas(res) {
 
   const W = canvas.width;
   const H = canvas.height;
-  const zh = isZh();
+  const t = tr();
   const font = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif";
-  const tariffObj = TARIFFS[state.tariff] || TARIFFS['2025'];
-  const tariffLabel = zh ? tariffObj.labelZh : tariffObj.labelEn;
+  const tariffLabel = state.tariff === '2024' ? t.tariffLabel2024 : t.tariffLabel2025;
   const isPolite = state.cardStyle === 'polite';
   const isOver = res.valid && res.diff > 30;
-  const seasonStr = zh ? (state.season === 'summer' ? '夏月 (6–9月)' : '非夏月 (10–5月)') : (state.season === 'summer' ? 'Summer (Jun–Sep)' : 'Non-Summer (Oct–May)');
-  const cycleStr = zh ? (state.cycle === 'bimonthly' ? '雙月帳單' : '單月計費') : (state.cycle === 'bimonthly' ? 'Bi-monthly' : 'Monthly');
+  const seasonStr = seasonLabelText(t, res.splitInfo, true);
+  const cycleStr = state.cycle === 'bimonthly' ? t.cycleNameBimonthly : t.cycleNameMonthly;
 
   ctx.clearRect(0, 0, W, H);
+  ctx.direction = 'ltr';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
@@ -390,11 +413,11 @@ function drawShareCanvas(res) {
 
     ctx.fillStyle = '#047857';
     ctx.font = `800 32px ${font}`;
-    ctx.fillText(zh ? '⚡ RentPower 租屋電費核對單' : '⚡ RentPower Electricity Check', 64, 92, W - 128);
+    ctx.fillText(t.canvasPoliteTitle, 64, 92, W - 128);
 
     ctx.fillStyle = '#64748B';
     ctx.font = `600 24px ${font}`;
-    ctx.fillText(zh ? `台電 ${tariffLabel} 級距試算・${seasonStr}・${cycleStr}` : `Taipower ${tariffLabel} · ${seasonStr} · ${cycleStr}`, 64, 136, W - 128);
+    ctx.fillText(fmt(t.canvasPoliteSub, { tariff: tariffLabel, season: seasonStr, cycle: cycleStr }), 64, 136, W - 128);
 
     // Usage pill
     roundRect(ctx, 64, 174, W - 128, 122, 24);
@@ -406,15 +429,15 @@ function drawShareCanvas(res) {
 
     ctx.fillStyle = '#64748B';
     ctx.font = `700 23px ${font}`;
-    ctx.fillText(zh ? (state.mode === 'meter' ? '本期電錶度數' : '本期用電度數') : (state.mode === 'meter' ? 'Meter Reading' : 'Usage'), 100, 218);
+    ctx.fillText(state.mode === 'meter' ? t.canvasMeterLabel : t.canvasUsageLabel, 100, 218, W - 200);
 
     ctx.fillStyle = res.valid ? '#0F172A' : '#B91C1C';
     ctx.font = `900 38px ${font}`;
     const meterTxt = !res.valid
-      ? (zh ? '請輸入有效用電度數（> 0）' : 'Enter valid usage (> 0 kWh)')
+      ? t.canvasInvalidUsage
       : state.mode === 'meter'
-        ? (zh ? `${fmtNum(state.prevMeter)} → ${fmtNum(state.currMeter)} (${fmtNum(res.kwh)} 度)` : `${fmtNum(state.prevMeter)} → ${fmtNum(state.currMeter)} (${fmtNum(res.kwh)} kWh)`)
-        : (zh ? `${fmtNum(res.kwh)} 度` : `${fmtNum(res.kwh)} kWh`);
+        ? `${fmtNum(state.prevMeter)} → ${fmtNum(state.currMeter)} (${fmtNum(res.kwh)} ${t.unitKwh})`
+        : `${fmtNum(res.kwh)} ${t.unitKwh}`;
     ctx.fillText(meterTxt, 100, 272, W - 200);
 
     // Comparison card
@@ -427,7 +450,7 @@ function drawShareCanvas(res) {
 
     ctx.fillStyle = '#64748B';
     ctx.font = `700 25px ${font}`;
-    ctx.fillText(zh ? `目前計費 ($${state.landlordRate.toFixed(1)}/度)` : `Landlord ($${state.landlordRate.toFixed(1)}/kWh)`, 104, 392, 390);
+    ctx.fillText(fmt(t.canvasLandlordCol, { rate: state.landlordRate.toFixed(1) }), 104, 392, 390);
     ctx.fillStyle = isOver ? '#B91C1C' : '#0F172A';
     ctx.font = `900 64px ${font}`;
     ctx.fillText(fmtMoney(res.landlordTotal), 104, 474, 390);
@@ -441,7 +464,7 @@ function drawShareCanvas(res) {
 
     ctx.fillStyle = '#047857';
     ctx.font = `700 25px ${font}`;
-    ctx.fillText(zh ? `台電級距 (均 $${res.taipowerAvg.toFixed(2)}/度)` : `Taipower (avg $${res.taipowerAvg.toFixed(2)})`, W / 2 + 40, 392, 390);
+    ctx.fillText(fmt(t.canvasTaipowerCol, { avg: res.taipowerAvg.toFixed(2) }), W / 2 + 40, 392, 390);
     ctx.font = `900 64px ${font}`;
     ctx.fillText(fmtMoney(res.taipowerTotal), W / 2 + 40, 474, 390);
 
@@ -452,10 +475,10 @@ function drawShareCanvas(res) {
     ctx.fillStyle = isOver ? '#B91C1C' : '#047857';
     ctx.font = `800 30px ${font}`;
     const diffLine = !res.valid
-      ? (zh ? '等待輸入有效度數' : 'Waiting for valid usage')
+      ? t.canvasWait
       : isOver
-        ? (zh ? `價差：多付 ${fmtMoney(res.diff)}（溢收約 ${Math.round(res.pct)}%）` : `Difference: +${fmtMoney(res.diff)} (+${Math.round(res.pct)}%)`)
-        : (zh ? '核對結果：收費符合台電合理級距範圍' : 'Result: Matches Taipower reasonable range');
+        ? fmt(t.canvasDiffOver, { diff: fmtMoney(res.diff), pct: Math.round(res.pct) })
+        : t.canvasDiffFair;
     ctx.fillText(diffLine, 128, 591, W - 256);
 
     // Tier breakdown table (displays ALL active tiers up to 6!)
@@ -469,8 +492,10 @@ function drawShareCanvas(res) {
     ctx.fillStyle = '#0F172A';
     ctx.font = `800 27px ${font}`;
     const tableHead = state.shared
-      ? (zh ? `台電級距拆解（模擬整層 ${state.roomCount} 間合計 ${fmtNum(res.calcKwh)} 度）` : `Tiers (shared ${state.roomCount} suites = ${fmtNum(res.calcKwh)} kWh)`)
-      : (zh ? '台電累進級距拆解明細' : 'Taipower Progressive Tier Breakdown');
+      ? fmt(t.canvasTableShared, { rooms: state.roomCount, calc: fmtNum(res.calcKwh) })
+      : state.season === 'split' && res.splitInfo?.valid
+        ? fmt(t.canvasTableSplit, { summer: res.splitInfo.summerDays, non: res.splitInfo.nonSummerDays })
+        : t.canvasTableDefault;
     ctx.fillText(tableHead, 100, 748, W - 200);
 
     const activeTiers = res.breakdown.filter(b => b.used > 0);
@@ -479,16 +504,16 @@ function drawShareCanvas(res) {
     if (!activeTiers.length) {
       ctx.fillStyle = '#94A3B8';
       ctx.font = `600 24px ${font}`;
-      ctx.fillText(zh ? '尚無用電明細' : 'No tier usage yet', 100, ty);
+      ctx.fillText(t.canvasNoTier, 100, ty, W - 200);
     } else {
       for (const b of activeTiers) {
         ctx.fillStyle = '#334155';
         ctx.font = `700 23px ${font}`;
-        ctx.fillText(`${tierLabelText(b, zh)} (${tierRangeText(b, zh)})`, 100, ty, 420);
+        ctx.fillText(`${tierLabelText(b, t)} (${tierRangeText(b, t)})`, 100, ty, 420);
 
         ctx.fillStyle = '#64748B';
         ctx.font = `600 22px ${font}`;
-        ctx.fillText(`${fmtNum(b.used)}${zh ? '度' : ' kWh'} × $${b.rate.toFixed(2)}`, 540, ty, 240);
+        ctx.fillText(`${fmtNum(b.used)} ${t.unitKwh} × $${b.rate.toFixed(2)}`, 540, ty, 240);
 
         ctx.fillStyle = '#047857';
         ctx.font = `800 24px ${font}`;
@@ -509,14 +534,14 @@ function drawShareCanvas(res) {
 
     ctx.fillStyle = '#92400E';
     ctx.font = `800 23px ${font}`;
-    ctx.fillText(zh ? '⚖️ 2024/07/15 租屋電費新制提醒' : '⚖️ 2024/07/15 Taiwan Rental Rule', 96, 1190, W - 192);
+    ctx.fillText(t.canvasLawHead, 96, 1190, W - 192);
     ctx.font = `600 21px ${font}`;
-    ctx.fillText(zh ? '依內政部規定，每度收費不得超過當期台電帳單「每度平均電價」。' : 'Per-kWh charges cannot exceed the Taipower bill average rate.', 96, 1232, W - 192);
+    ctx.fillText(t.canvasLawBody, 96, 1232, W - 192);
 
     ctx.fillStyle = '#94A3B8';
     ctx.font = `600 20px ${font}`;
     ctx.textAlign = 'center';
-    ctx.fillText(zh ? 'RentPower · 台灣租屋電費級距對帳器' : 'RentPower · Taiwan Rent Electricity Auditor', W / 2, 1310);
+    ctx.fillText(t.canvasBrandFoot, W / 2, 1310, W - 128);
     ctx.textAlign = 'left';
     return;
   }
@@ -541,7 +566,7 @@ function drawShareCanvas(res) {
   ctx.fill();
   ctx.restore();
 
-  roundRect(ctx, 72, 74, 370, 56, 28);
+  roundRect(ctx, 72, 74, 410, 56, 28);
   ctx.fillStyle = isOver ? 'rgba(239, 68, 68, 0.22)' : 'rgba(16, 185, 129, 0.22)';
   ctx.fill();
   ctx.strokeStyle = isOver ? '#F87171' : '#34D399';
@@ -550,15 +575,15 @@ function drawShareCanvas(res) {
 
   ctx.fillStyle = isOver ? '#FCA5A5' : '#6EE7B7';
   ctx.font = `800 24px ${font}`;
-  ctx.fillText(isOver ? (zh ? '🚨 租屋電費溢收實測' : '🚨 Rent Overcharge Check') : (zh ? '✨ 佛心租屋電費認證' : '✨ Fair Landlord Check'), 102, 110, 310);
+  ctx.fillText(isOver ? t.canvasSocialBadgeOver : t.canvasSocialBadgeFair, 102, 110, 350);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `900 52px ${font}`;
-  ctx.fillText(zh ? `房東收一度 $${state.landlordRate.toFixed(1)}` : `Charged NT$${state.landlordRate.toFixed(1)}/kWh`, 72, 222, W - 144);
+  ctx.fillText(fmt(t.canvasSocialRate, { rate: state.landlordRate.toFixed(1) }), 72, 222, W - 144);
 
   ctx.fillStyle = '#CBD5E1';
   ctx.font = `700 30px ${font}`;
-  ctx.fillText(zh ? `${tariffLabel}・${seasonStr}・${fmtNum(res.kwh)} 度電` : `${tariffLabel} · ${seasonStr} · ${fmtNum(res.kwh)} kWh`, 72, 274, W - 144);
+  ctx.fillText(fmt(t.canvasSocialSub, { tariff: tariffLabel, season: seasonStr, kwh: fmtNum(res.kwh) }), 72, 274, W - 144);
 
   roundRect(ctx, 72, 326, W - 144, 336, 32);
   ctx.fillStyle = isOver ? '#EF4444' : '#10B981';
@@ -566,7 +591,7 @@ function drawShareCanvas(res) {
 
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.font = `800 30px ${font}`;
-  ctx.fillText(isOver ? (zh ? '單期直接多付了' : 'Extra paid this bill') : (zh ? '與台電級距差額' : 'Difference vs. Taipower'), 120, 398, W - 240);
+  ctx.fillText(isOver ? t.canvasSocialExtra : t.canvasSocialDiff, 120, 398, W - 240);
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `900 112px ${font}`;
@@ -574,16 +599,16 @@ function drawShareCanvas(res) {
 
   const boba = Math.max(1, Math.round(res.diff / 70));
   const pillText = !res.valid
-    ? (zh ? '請輸入有效用電度數' : 'Enter valid kWh usage')
+    ? t.canvasWait
     : isOver
-      ? (zh ? `溢收 ${Math.round(res.pct)}%  •  約 ${boba} 杯珍奶飛了 🧋` : `+${Math.round(res.pct)}%  •  ≈ ${boba} large boba teas 🧋`)
-      : (zh ? '收費合理・沒有多付冤枉錢！' : 'Fair rate — matches Taipower!');
-  roundRect(ctx, 120, 566, 680, 62, 31);
+      ? fmt(t.canvasSocialPillOver, { pct: Math.round(res.pct), boba })
+      : t.canvasSocialPillFair;
+  roundRect(ctx, 120, 566, 720, 62, 31);
   ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `800 27px ${font}`;
-  ctx.fillText(pillText, 148, 606, 624);
+  ctx.fillText(pillText, 148, 606, 664);
 
   roundRect(ctx, 72, 706, W - 144, 384, 28);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
@@ -597,7 +622,7 @@ function drawShareCanvas(res) {
 
   ctx.fillStyle = '#FCA5A5';
   ctx.font = `800 27px ${font}`;
-  ctx.fillText(zh ? `房東實收（$${state.landlordRate.toFixed(1)}/度）` : `Landlord ($${state.landlordRate.toFixed(1)}/kWh)`, 120, 778, 560);
+  ctx.fillText(fmt(t.canvasSocialLandlord, { rate: state.landlordRate.toFixed(1) }), 120, 778, 560);
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `900 38px ${font}`;
   ctx.textAlign = 'right';
@@ -613,7 +638,7 @@ function drawShareCanvas(res) {
 
   ctx.fillStyle = '#6EE7B7';
   ctx.font = `800 27px ${font}`;
-  ctx.fillText(zh ? `台電法定級距（均 $${res.taipowerAvg.toFixed(2)}/度）` : `Taipower tiers (avg $${res.taipowerAvg.toFixed(2)})`, 120, 932, 560);
+  ctx.fillText(fmt(t.canvasSocialTaipower, { avg: res.taipowerAvg.toFixed(2) }), 120, 932, 560);
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `900 38px ${font}`;
   ctx.textAlign = 'right';
@@ -629,15 +654,15 @@ function drawShareCanvas(res) {
 
   ctx.fillStyle = '#CBD5E1';
   ctx.font = `700 24px ${font}`;
-  ctx.fillText(zh ? '⚖️ 2024/07/15 租屋電費新制：房東不得收超過台電平均電價' : '⚖️ 2024 Taiwan Rule: rate ≤ Taipower bill average price', 72, 1172, W - 144);
+  ctx.fillText(t.canvasSocialLaw, 72, 1172, W - 144);
 
   ctx.fillStyle = '#94A3B8';
   ctx.font = `700 24px ${font}`;
-  ctx.fillText(zh ? '⚡ RentPower · 台灣租屋電費級距對帳器' : '⚡ RentPower · Taiwan Rent Electricity Auditor', 72, 1272, W - 144);
+  ctx.fillText('⚡ ' + t.canvasBrandFoot, 72, 1272, W - 144);
 }
 
 function renderTiers(res) {
-  const zh = isZh();
+  const t = tr();
   dom.tierList.replaceChildren();
   for (const b of res.breakdown) {
     const isActive = b.used > 0;
@@ -654,16 +679,16 @@ function renderTiers(res) {
     const name = document.createElement('div');
     name.className = 'tier-name';
     const labelSpan = document.createElement('span');
-    labelSpan.textContent = `${tierLabelText(b, zh)} · ${tierRangeText(b, zh)}`;
+    labelSpan.textContent = `${tierLabelText(b, t)} · ${tierRangeText(b, t)}`;
     const rateSpan = document.createElement('span');
     rateSpan.className = 'tier-rate num';
-    rateSpan.textContent = zh ? `$${b.rate.toFixed(2)}/度` : `$${b.rate.toFixed(2)}/kWh`;
+    rateSpan.textContent = `$${b.rate.toFixed(2)}/${t.unitKwh}`;
     name.append(labelSpan, rateSpan);
 
     const calc = document.createElement('div');
     calc.className = 'tier-calc num';
     const usedSpan = document.createElement('span');
-    usedSpan.textContent = zh ? `${fmtNum(b.used)} 度` : `${fmtNum(b.used)} kWh`;
+    usedSpan.textContent = `${fmtNum(b.used)} ${t.unitKwh}`;
     calc.append(usedSpan, document.createTextNode(fmtMoney(b.cost)));
 
     top.append(name, calc);
@@ -681,31 +706,64 @@ function renderTiers(res) {
 }
 
 function render() {
-  const zh = isZh();
+  const t = tr();
   const res = calculateAll();
-  const tariffObj = TARIFFS[state.tariff] || TARIFFS['2025'];
-  const tariffLabel = zh ? tariffObj.labelZh : tariffObj.labelEn;
+  const tariffLabel = state.tariff === '2024' ? t.tariffLabel2024 : t.tariffLabel2025;
+
+  // Cross-month split panel
+  const isSplit = state.season === 'split';
+  dom.splitControls.hidden = !isSplit;
+  if (isSplit && res.splitInfo) {
+    if (res.splitInfo.valid) {
+      const sp = Math.round((res.splitInfo.summerDays / res.splitInfo.totalDays) * 100);
+      const np = 100 - sp;
+      dom.splitSummary.classList.remove('error');
+      dom.splitSummary.textContent = fmt(t.splitSummary, {
+        total: res.splitInfo.totalDays,
+        summer: res.splitInfo.summerDays,
+        non: res.splitInfo.nonSummerDays,
+        sp,
+        np
+      });
+    } else {
+      dom.splitSummary.classList.add('error');
+      dom.splitSummary.textContent = res.splitInfo.reason === 'order'
+        ? t.splitErrOrder
+        : res.splitInfo.reason === 'range'
+          ? t.splitErrRange
+          : t.splitErrInvalid;
+    }
+    dom.splitPresets.querySelectorAll('.split-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.start === state.splitStart && btn.dataset.end === state.splitEnd);
+    });
+  }
 
   // kWh summary bar
-  if (!res.valid) {
+  if (!res.kwhValid) {
     dom.kwhSummaryBar.classList.add('error');
-    dom.kwhSummaryLabel.textContent = zh ? '⚠️ 本期度數需大於上期度數' : '⚠️ Current reading must exceed previous';
+    dom.kwhSummaryLabel.textContent = t.errCurrGreater;
     dom.totalKwhDisplay.textContent = '0';
+  } else if (!res.datesValid) {
+    dom.kwhSummaryBar.classList.add('error');
+    dom.kwhSummaryLabel.textContent = t.errSplitDates;
+    dom.totalKwhDisplay.textContent = fmtNum(res.kwh);
   } else {
     dom.kwhSummaryBar.classList.remove('error');
     dom.kwhSummaryLabel.textContent = state.shared
-      ? (zh ? `本間用電（整層 ${state.roomCount} 間估 ${fmtNum(res.calcKwh)} 度）` : `This suite (${state.roomCount} suites ≈ ${fmtNum(res.calcKwh)} kWh)`)
-      : (zh ? '本期實際用電' : 'Usage this period');
+      ? fmt(t.usageThisSuite, { rooms: state.roomCount, calc: fmtNum(res.calcKwh) })
+      : t.usageThisPeriod;
     dom.totalKwhDisplay.textContent = fmtNum(res.kwh);
   }
 
   // Shared meter hint
-  dom.roomCountLabel.textContent = zh ? `${state.roomCount} 間` : `${state.roomCount} suites`;
+  dom.roomCountLabel.textContent = fmt(t.roomsCount, { n: state.roomCount });
   dom.sharedControls.hidden = !state.shared;
   if (state.shared) {
-    dom.sharedHint.textContent = zh
-      ? `整層合計 ${fmtNum(res.calcKwh)} 度，台電總帳單約 ${fmtMoney(res.wholeFloorTotal)}，法定平均單價約 $${res.taipowerAvg.toFixed(2)}/度。`
-      : `Whole floor ≈ ${fmtNum(res.calcKwh)} kWh, Taipower bill ≈ ${fmtMoney(res.wholeFloorTotal)}, avg ≈ NT$${res.taipowerAvg.toFixed(2)}/kWh.`;
+    dom.sharedHint.textContent = fmt(t.sharedHintText, {
+      calc: fmtNum(res.calcKwh),
+      total: fmtMoney(res.wholeFloorTotal),
+      avg: res.taipowerAvg.toFixed(2)
+    });
   }
 
   // Result hero
@@ -713,48 +771,47 @@ function render() {
   dom.resultHero.classList.toggle('overcharged', isOver);
   dom.resultHero.classList.toggle('fair', !isOver);
 
-  if (!res.valid) {
-    dom.statusBadge.textContent = zh ? 'ℹ️ 請輸入有效用電度數' : 'ℹ️ Enter valid kWh usage';
-    dom.verdictLabel.textContent = zh ? '金額尚未計算' : 'Waiting for valid reading';
+  if (!res.kwhValid) {
+    dom.statusBadge.textContent = t.statusInvalid;
+    dom.verdictLabel.textContent = t.verdictPending;
     dom.diffAmount.textContent = '$0';
-    dom.diffPct.textContent = zh ? '待輸入' : 'Pending';
+    dom.diffPct.textContent = t.pctPending;
+  } else if (!res.datesValid) {
+    dom.statusBadge.textContent = t.statusInvalidDates;
+    dom.verdictLabel.textContent = t.verdictPending;
+    dom.diffAmount.textContent = '$0';
+    dom.diffPct.textContent = t.pctPending;
   } else if (isOver) {
-    dom.statusBadge.textContent = res.pct >= 80
-      ? (zh ? '🚨 偵測到嚴重溢收' : '🚨 Severe overcharge detected')
-      : (zh ? '⚠️ 偵測到電費溢收' : '⚠️ Overcharge detected');
-    dom.verdictLabel.textContent = state.shared
-      ? (zh ? `即使按整層 ${state.roomCount} 間共用總錶估算，你仍多付了` : `Even with ${state.roomCount} suites sharing one meter, you overpay`)
-      : (zh ? '本期你比台電法定級距多付了' : 'Extra paid vs. Taipower progressive tiers');
+    dom.statusBadge.textContent = res.pct >= 80 ? t.statusSevere : t.statusOver;
+    dom.verdictLabel.textContent = state.shared ? fmt(t.verdictOverShared, { rooms: state.roomCount }) : t.verdictOver;
     dom.diffAmount.textContent = fmtMoney(res.diff);
-    dom.diffPct.textContent = zh ? `溢收 ${Math.round(res.pct)}%` : `+${Math.round(res.pct)}%`;
+    dom.diffPct.textContent = fmt(t.pctOver, { pct: Math.round(res.pct) });
   } else {
-    dom.statusBadge.textContent = zh ? '✅ 收費符合台電合理區間' : '✅ Within Taipower fair range';
-    dom.verdictLabel.textContent = res.diff < -30
-      ? (zh ? '房東比台電級距少收了' : 'Below Taipower estimate by')
-      : (zh ? '與台電法定級距差額' : 'Difference vs. Taipower tiers');
+    dom.statusBadge.textContent = t.statusFair;
+    dom.verdictLabel.textContent = res.diff < -30 ? t.verdictBelow : t.verdictDiff;
     dom.diffAmount.textContent = fmtMoney(Math.abs(res.diff));
-    dom.diffPct.textContent = res.diff <= 0 ? (zh ? '佛心房東' : 'Fair') : (zh ? '幾乎無溢收' : 'Near zero');
+    dom.diffPct.textContent = res.diff <= 0 ? t.pctFair : t.pctNearZero;
   }
 
-  dom.funEquiv.textContent = getFunEquiv(res.diff, res.valid, zh);
+  dom.funEquiv.textContent = getFunEquiv(res.diff, res.valid, t);
 
   // Comparison boxes
   dom.landlordTotal.textContent = fmtMoney(res.landlordTotal);
-  dom.landlordAvg.textContent = zh
-    ? `每度 $${state.landlordRate.toFixed(2)} × ${fmtNum(res.kwh)} 度`
-    : `NT$${state.landlordRate.toFixed(2)} × ${fmtNum(res.kwh)} kWh`;
+  dom.landlordAvg.textContent = fmt(t.landlordAvgFmt, {
+    rate: state.landlordRate.toFixed(2),
+    kwh: fmtNum(res.kwh),
+    unit: t.unitKwh
+  });
 
-  dom.taipowerBoxLabel.textContent = state.shared
-    ? (zh ? `台電級距（整層 ${state.roomCount} 間均攤）` : `Taipower (${state.roomCount}-suite avg)`)
-    : (zh ? '台電法定累進電費' : 'Taipower Progressive Total');
+  dom.taipowerBoxLabel.textContent = state.shared ? fmt(t.taipowerBoxShared, { rooms: state.roomCount }) : t.taipowerBoxSingle;
   dom.taipowerTotal.textContent = fmtMoney(res.taipowerTotal);
 
   const rateDiff = state.landlordRate - res.taipowerAvg;
   dom.taipowerAvg.textContent = !res.valid
-    ? (zh ? '平均每度 $0.00' : 'Avg NT$0.00/kWh')
+    ? t.taipowerAvgZero
     : rateDiff > 0
-      ? (zh ? `平均每度 $${res.taipowerAvg.toFixed(2)}（多收 +$${rateDiff.toFixed(2)}/度）` : `Avg NT$${res.taipowerAvg.toFixed(2)} (+$${rateDiff.toFixed(2)}/kWh)`)
-      : (zh ? `平均每度 $${res.taipowerAvg.toFixed(2)}（低於台電均價）` : `Avg NT$${res.taipowerAvg.toFixed(2)} (at/below avg)`);
+      ? fmt(t.taipowerAvgOver, { avg: res.taipowerAvg.toFixed(2), diff: rateDiff.toFixed(2) })
+      : fmt(t.taipowerAvgFair, { avg: res.taipowerAvg.toFixed(2) });
 
   const maxTotal = Math.max(res.landlordTotal, res.taipowerTotal, 1);
   dom.landlordBar.style.width = res.valid ? `${Math.max(4, (res.landlordTotal / maxTotal) * 100)}%` : '0%';
@@ -763,29 +820,22 @@ function render() {
   // Law callout
   dom.lawCalloutText.replaceChildren();
   const lawLead = document.createElement('strong');
-  lawLead.textContent = zh ? '2024 租屋電費新制提醒：' : 'Taiwan 2024/07/15 Rental Rule: ';
-  dom.lawCalloutText.append(
-    lawLead,
-    document.createTextNode(
-      zh
-        ? '依內政部 2024/07/15 上路新制，房東按度計費不得超過當期台電帳單「每度平均電價」，且房客有權查閱帳單或向台電查詢當期平均電價。'
-        : 'Per-kWh electricity charges cannot exceed the current Taipower bill’s average rate per kWh. Tenants may request the bill or verify via Taipower.'
-    )
-  );
+  lawLead.textContent = t.lawCalloutLead;
+  dom.lawCalloutText.append(lawLead, document.createTextNode(t.lawCalloutBody));
 
   // Tier breakdown
-  const seasonName = zh ? (state.season === 'summer' ? '夏月' : '非夏月') : (state.season === 'summer' ? 'Summer' : 'Non-Summer');
-  const cycleName = zh ? (state.cycle === 'bimonthly' ? '雙月' : '單月') : (state.cycle === 'bimonthly' ? 'Bi-monthly' : 'Monthly');
+  const seasonName = seasonLabelText(t, res.splitInfo, false);
+  const cycleName = state.cycle === 'bimonthly' ? t.cycleNameBimonthly : t.cycleNameMonthly;
   dom.tierCycleBadge.textContent = `${tariffLabel} · ${seasonName} · ${cycleName}`;
   renderTiers(res);
   dom.tierFootnote.textContent = state.shared
-    ? (zh ? `說明：上表依整層 ${state.roomCount} 間合計 ${fmtNum(res.calcKwh)} 度計算，再以平均每度 $${res.taipowerAvg.toFixed(2)} 推算本間 ${fmtNum(res.kwh)} 度合理費用。` : `Note: Tiers above use the simulated ${state.roomCount}-suite total (${fmtNum(res.calcKwh)} kWh) to derive the avg rate NT$${res.taipowerAvg.toFixed(2)}/kWh.`)
-    : (zh ? '說明：台電住宅帳單通常為「2 個月一期」，雙月計費時每段度數上限自動加倍；單月計費則採單月基準。' : 'Note: Taipower bills residential users bi-monthly, doubling each tier cap. Switch to Monthly for single-month comparison.');
+    ? fmt(t.tierFootnoteShared, { rooms: state.roomCount, calc: fmtNum(res.calcKwh), avg: res.taipowerAvg.toFixed(2) })
+    : state.season === 'split' && res.splitInfo?.valid
+      ? fmt(t.tierFootnoteSplit, { summer: res.splitInfo.summerDays, non: res.splitInfo.nonSummerDays, total: res.splitInfo.totalDays })
+      : t.tierFootnoteDefault;
 
   // Share Studio
-  dom.msgLabel.textContent = state.cardStyle === 'polite'
-    ? (zh ? '可直接貼到 LINE 的客氣核對文案' : 'Polite verification message for LINE')
-    : (zh ? '可直接發 Dcard / Threads 的討拍文案' : 'Shareable post for Dcard / Threads');
+  dom.msgLabel.textContent = state.cardStyle === 'polite' ? t.msgLabelPolite : t.msgLabelSocial;
   dom.shareText.value = buildShareText(res);
   drawShareCanvas(res);
 }
@@ -796,6 +846,8 @@ function syncControls() {
   dom.directKwh.value = state.directKwh;
   dom.kwhSlider.value = Math.min(1500, Math.max(50, state.directKwh));
   dom.landlordRate.value = Number(state.landlordRate).toFixed(1);
+  dom.splitStart.value = state.splitStart;
+  dom.splitEnd.value = state.splitEnd;
   dom.sharedToggle.checked = state.shared;
   dom.roomCount.value = state.roomCount;
   dom.tariffSelect.value = state.tariff;
@@ -816,10 +868,12 @@ function translate() {
   const t = messages[code];
   document.documentElement.lang = code;
   document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
-  document.title = code === 'zh-TW' ? 'RentPower — 台灣租屋電費級距對帳器' : 'RentPower — Taiwan Rent Electricity Auditor';
+  document.title = t.pageTitle;
   dom.language.options[0].textContent = t.auto;
   dom.language.value = langChoice || 'auto';
   for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  dom.splitStart.setAttribute('aria-label', t.splitStartAria);
+  dom.splitEnd.setAttribute('aria-label', t.splitEndAria);
   for (const node of document.querySelectorAll('[data-text]')) {
     const key = node.dataset.text;
     if (Object.hasOwn(t, key)) node.textContent = t[key];
@@ -843,7 +897,7 @@ function showToast(msg) {
 }
 
 function fallbackCopy(text) {
-  const zh = isZh();
+  const t = tr();
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.position = 'fixed';
@@ -852,9 +906,9 @@ function fallbackCopy(text) {
   ta.select();
   try {
     document.execCommand('copy');
-    showToast(zh ? '📋 對帳文案已複製！' : '📋 Message copied!');
+    showToast(t.toastCopied);
   } catch {
-    showToast(zh ? '請手動全選文字複製' : 'Please select and copy manually');
+    showToast(t.toastManualCopy);
   }
   document.body.removeChild(ta);
 }
@@ -955,6 +1009,29 @@ dom.seasonSegment.addEventListener('click', e => {
   render();
 });
 
+dom.splitStart.addEventListener('input', () => {
+  state.splitStart = dom.splitStart.value;
+  markCustom();
+  render();
+});
+
+dom.splitEnd.addEventListener('input', () => {
+  state.splitEnd = dom.splitEnd.value;
+  markCustom();
+  render();
+});
+
+dom.splitPresets.addEventListener('click', e => {
+  const chip = e.target.closest('.split-chip');
+  if (!chip) return;
+  state.splitStart = chip.dataset.start;
+  state.splitEnd = chip.dataset.end;
+  state.season = 'split';
+  markCustom();
+  syncControls();
+  render();
+});
+
 dom.cycleSegment.addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn) return;
@@ -1005,8 +1082,10 @@ dom.cardStyleSegment.addEventListener('click', e => {
 });
 
 dom.downloadBtn.addEventListener('click', () => {
-  const zh = isZh();
-  const tag = state.cardStyle === 'polite' ? (zh ? '房東核對單' : 'landlord-check') : (zh ? '社群對帳圖卡' : 'social-card');
+  const t = tr();
+  const tag = state.cardStyle === 'polite'
+    ? (activeLang() === 'zh-TW' ? '房東核對單' : 'landlord-check')
+    : (activeLang() === 'zh-TW' ? '社群對帳圖卡' : 'social-card');
   const filename = `RentPower-${tag}.png`;
   const trigger = url => {
     const link = document.createElement('a');
@@ -1026,23 +1105,23 @@ dom.downloadBtn.addEventListener('click', () => {
           trigger(url);
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
-        showToast(zh ? '📥 高清對帳圖卡已下載！' : '📥 HD PNG card downloaded!');
+        showToast(t.toastDownloaded);
       }, 'image/png');
     } else {
       trigger(dom.shareCanvas.toDataURL('image/png'));
-      showToast(zh ? '📥 高清對帳圖卡已下載！' : '📥 HD PNG card downloaded!');
+      showToast(t.toastDownloaded);
     }
   } catch {
-    showToast(zh ? '請長按圖片另存新檔' : 'Long-press the preview image to save');
+    showToast(t.toastLongPress);
   }
 });
 
 dom.copyBtn.addEventListener('click', () => {
-  const zh = isZh();
+  const t = tr();
   const text = dom.shareText.value;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => {
-      showToast(zh ? '📋 對帳文案已複製，可直接貼到 LINE！' : '📋 Message copied!');
+      showToast(t.toastCopied);
     }).catch(() => fallbackCopy(text));
   } else {
     fallbackCopy(text);

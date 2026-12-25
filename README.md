@@ -1,20 +1,21 @@
 # RentPower — Taiwan Rent Electricity Auditor
 
-**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v001 · Beta`
+**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v002 · Beta`
 
-RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5–7.0/kWh) against **Taipower's 6-tier progressive residential tariff** in seconds. It supports meter reading subtraction or direct kWh sliders, summer vs. non-summer seasons, bi-monthly vs. monthly billing cycles, shared main-meter simulations (2–8 suites), and one-tap export of **1080×1350 PNG verification cards** and ready-to-paste **LINE / Threads messages**.
+RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5–7.0/kWh) against **Taipower's 6-tier progressive residential tariff** in seconds. It supports meter reading subtraction or direct kWh sliders, summer / non-summer / **cross-season day pro-ration (Jun 1 & Oct 1)**, bi-monthly vs. monthly billing cycles, shared main-meter simulations (2–8 suites), and one-tap export of **1080×1350 PNG verification cards** and ready-to-paste **LINE / Threads messages**.
 
 ## Key Features
 
 - **Taipower 6-Tier Engine**: Defaults to the current Taipower residential non-TOU progressive schedule (effective 2025/10/01: Summer 1.78 / 2.55 / 3.80 / 5.14 / 6.44 / 8.86; Non-Summer 1.78 / 2.26 / 3.13 / 4.24 / 5.27 / 7.03) with a toggle to compare the 2024/04 legacy schedule.
+- **Cross-Season Day Pro-Ration**: Switch to **Split** mode for bills crossing **Jun 1** or **Oct 1**. RentPower counts inclusive calendar days (Jun 1–Sep 30 = summer) and applies Taipower's exact pro-rata weighted tier rates, with quick presets for both transitions.
 - **Instant Verdict & Boba Equivalent**: Highlights overcharges in red with percentage and boba/bento equivalents, or switches to Taipower green when a landlord's charge is fair (within NT$30).
 - **Shared Main-Meter Simulator**: Test whether a whole-floor shared meter (2–8 suites with similar usage) justifies higher flat rates.
 - **Dual-Style Card Studio (Canvas PNG)**: Switch between a clean **Polite Landlord Check** card and a high-contrast **Dcard / Threads Social** card, rendered offline at `1080×1350` (4:5) with Safari-safe rounded rectangle drawing and editable message copy.
 - **2024/07/15 Taiwan Rental Rule Modal**: Quick legal summary covering per-kWh caps, non-metered caps, transparency duties, common-area restrictions, Consumer Protection Act Art. 56-1 penalties (NT$30k–300k, escalating to NT$50k–500k), and the 1950 hotline.
 
-## Languages (Beta)
+## Languages (18 Locales)
 
-Product UI is fully localized in **Traditional Chinese (Taiwan)** (`zh-TW`) and **English** (`en`). System help, install instructions, and offline update notices are translated into all **18 languages** from the shared kit; the remaining 16 locales temporarily fall back to English for calculator-specific strings during the Beta period. Automatic mode follows the browser's primary language (or English if unsupported).
+All product calculator copy, verdicts, legal reminders, share messages, and exported PNG cards are localized across all **18 languages** (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`), including RTL layout support for Arabic. Automatic mode follows the browser's primary language (or English if unsupported). The `Beta` tag remains while real-device checks (iOS/Android install, PNG save, LINE paste) are pending.
 
 ## Privacy & Page Views
 

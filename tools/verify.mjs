@@ -329,3 +329,51 @@ test('qr.js helper must be called directly instead of QrEncode.encodeQR', () => 
     assert.doesNotMatch(read(file), /\bQrEncode\.encodeQR\b/, file + ' must call QrEncode(url, ...) directly');
   }
 });
+
+test('all 18 locales provide translated product copy without English fallback', () => {
+  for (const [lang, t] of Object.entries(messages)) {
+    if (lang === 'en') continue;
+    assert.notEqual(t.heroTitle, messages.en.heroTitle, lang + ' heroTitle should be localized');
+    assert.notEqual(t.seasonSplit, messages.en.seasonSplit, lang + ' seasonSplit should be localized');
+    assert.notEqual(t.law1Body, messages.en.law1Body, lang + ' law1Body should be localized');
+    assert.notEqual(t.betaNotice, messages.en.betaNotice, lang + ' betaNotice should be localized');
+  }
+});
+
+test('Taipower 2025/10 tiers and cross-month seasonal day pro-ration', () => {
+  const code = read('app.js').split('// Boot')[0];
+  const noop = () => ({ addEventListener() {}, querySelectorAll: () => [], add() {}, setAttribute() {}, replaceChildren() {}, append() {}, appendChild() {}, classList: { add() {}, remove() {}, toggle() {} }, style: {}, options: [{ textContent: '' }] });
+  const sandbox = {
+    document: { getElementById: () => noop(), querySelectorAll: () => [], documentElement: { lang: 'en', dir: 'ltr' }, title: '', createElement: () => noop() },
+    window: { addEventListener() {} },
+    navigator: { languages: ['en'], language: 'en' },
+    location: { search: '', protocol: 'https:', href: 'https://example.org/' },
+    history: { replaceState() {} },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    URLSearchParams, URL, Option: function Option() {}, messages, matchLanguage: () => null, detectLanguage: () => 'en',
+    RELEASE: 'v002', setTimeout, clearTimeout, Math, Number, String, Object, JSON, Date, parseFloat, parseInt
+  };
+  runInNewContext(code + '\nthis.__api = { countSeasonDays, computeTaipower };', sandbox);
+  const { countSeasonDays, computeTaipower } = sandbox.__api;
+
+  // Official Taipower example: Sep 13 to Nov 11 (60 days = 18 summer + 42 non-summer), 350 kWh bi-monthly
+  const octSplit = countSeasonDays('2026-09-13', '2026-11-11');
+  assert.deepEqual({ ...octSplit }, { valid: true, reason: '', totalDays: 60, summerDays: 18, nonSummerDays: 42 });
+  const octBill = computeTaipower(350, 'split', 'bimonthly', '2025', octSplit);
+  assert.ok(Math.abs(octBill.total - 685.37) < 0.01, 'Expected ~685.37, got ' + octBill.total);
+
+  // Jun 1 transition: May 15 to Jul 14 (61 days = 44 summer + 17 non-summer)
+  const junSplit = countSeasonDays('2026-05-15', '2026-07-14');
+  assert.deepEqual({ ...junSplit }, { valid: true, reason: '', totalDays: 61, summerDays: 44, nonSummerDays: 17 });
+  const sumOnly = computeTaipower(520, 'summer', 'bimonthly', '2025').total;
+  const nonOnly = computeTaipower(520, 'nonSummer', 'bimonthly', '2025').total;
+  const junBill = computeTaipower(520, 'split', 'bimonthly', '2025', junSplit).total;
+  assert.ok(Math.abs(junBill - (sumOnly * 44 / 61 + nonOnly * 17 / 61)) < 0.001);
+  assert.ok(Math.abs(sumOnly - 1141.2) < 0.01);
+  assert.ok(Math.abs(computeTaipower(520, 'summer', 'bimonthly', '2024').total - 1089.2) < 0.01);
+
+  // Edge cases
+  assert.equal(countSeasonDays('2026-11-01', '2026-10-01').reason, 'order');
+  assert.equal(countSeasonDays('2025-01-01', '2026-02-01').reason, 'range');
+  assert.equal(countSeasonDays('2026-02-30', '2026-03-05').reason, 'invalid');
+});
