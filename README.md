@@ -1,6 +1,6 @@
 # RentPower — Taiwan Rent Electricity Auditor
 
-**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v002 · Beta`
+**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v003 · Beta`
 
 RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5–7.0/kWh) against **Taipower's 6-tier progressive residential tariff** in seconds. It supports meter reading subtraction or direct kWh sliders, summer / non-summer / **cross-season day pro-ration (Jun 1 & Oct 1)**, bi-monthly vs. monthly billing cycles, shared main-meter simulations (2–8 suites), and one-tap export of **1080×1350 PNG verification cards** and ready-to-paste **LINE / Threads messages**.
 
@@ -12,6 +12,7 @@ RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5
 - **Shared Main-Meter Simulator**: Test whether a whole-floor shared meter (2–8 suites with similar usage) justifies higher flat rates.
 - **Dual-Style Card Studio (Canvas PNG)**: Switch between a clean **Polite Landlord Check** card and a high-contrast **Dcard / Threads Social** card, rendered offline at `1080×1350` (4:5) with Safari-safe rounded rectangle drawing and editable message copy.
 - **2024/07/15 Taiwan Rental Rule Modal**: Quick legal summary covering per-kWh caps, non-metered caps, transparency duties, common-area restrictions, Consumer Protection Act Art. 56-1 penalties (NT$30k–300k, escalating to NT$50k–500k), and the 1950 hotline.
+- **Defensive Reliability & Quick Share**: Versioned `localStorage` (`schemaVersion: 2`) with safe JSON fallback, a global error rescue banner (`Reset settings` / `Reload`), unified keyboard shortcuts (`?` Help, `Esc` close dialog, `Ctrl/⌘+S` download offline HTML), reduced-motion support, and a clean-URL **Share this tool** button at the top of the **?** Help dialog (never leaks meter readings).
 
 ## Languages (18 Locales)
 
@@ -48,6 +49,7 @@ Requires Node.js 22.15+ (or 24+) and Git. Run from the project root:
 node tools/icons.mjs --force   # regenerate app icons if needed
 node tools/prepare-preview.mjs # prepare preview version & offline.html
 node --test tools/verify.mjs   # run verification tests
+node tools/smoke.mjs           # run Playwright desktop/mobile smoke test (CI)
 node tools/preview.mjs         # preview at http://127.0.0.1:4173/
 ```
 

@@ -38,8 +38,11 @@ const PRESETS = {
 
 const LANG_KEY = 'rent-power.language';
 const STATE_KEY = 'rent-power.state';
+const SCHEMA_VERSION = 2;
+const SHARE_URL = 'https://peterkuo.github.io/rent-power/';
 
 const defaultState = {
+  schemaVersion: SCHEMA_VERSION,
   presetKey: 'taipeiSummer',
   mode: 'meter',
   prevMeter: 4120,
@@ -82,8 +85,9 @@ function countSeasonDays(startStr, endStr) {
 }
 
 function sanitizeState(raw) {
-  if (!raw || typeof raw !== 'object') return { ...defaultState };
-  const s = { ...defaultState };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...defaultState };
+  const s = { ...defaultState, schemaVersion: SCHEMA_VERSION };
+  // Legacy records (no schemaVersion or v1) migrate cleanly preserving user inputs.
   if (raw.mode === 'meter' || raw.mode === 'direct') s.mode = raw.mode;
   if (Number.isFinite(raw.prevMeter) && raw.prevMeter >= 0) s.prevMeter = Math.min(999999, raw.prevMeter);
   if (Number.isFinite(raw.currMeter) && raw.currMeter >= 0) s.currMeter = Math.min(999999, raw.currMeter);
@@ -112,6 +116,7 @@ function loadState() {
 
 function saveState() {
   try {
+    state.schemaVersion = SCHEMA_VERSION;
     localStorage.setItem(STATE_KEY, JSON.stringify(state));
   } catch { /* Storage full or blocked */ }
 }
@@ -127,7 +132,13 @@ const dom = {
   language: el('language'),
   help: el('help'),
   helpDialog: el('helpDialog'),
+  shareApp: el('shareApp'),
   lawDialog: el('lawDialog'),
+  errorRescue: el('errorRescue'),
+  errorRescueMsg: el('errorRescueMsg'),
+  errorResetBtn: el('errorResetBtn'),
+  errorReloadBtn: el('errorReloadBtn'),
+  errorCloseBtn: el('errorCloseBtn'),
   openLawBtn: el('openLawBtn'),
   lawList: el('lawList'),
   presetStrip: el('presetStrip'),
@@ -872,6 +883,7 @@ function translate() {
   dom.language.options[0].textContent = t.auto;
   dom.language.value = langChoice || 'auto';
   for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  dom.errorCloseBtn.setAttribute('aria-label', t.errorClose);
   dom.splitStart.setAttribute('aria-label', t.splitStartAria);
   dom.splitEnd.setAttribute('aria-label', t.splitEndAria);
   for (const node of document.querySelectorAll('[data-text]')) {
@@ -893,10 +905,33 @@ function showToast(msg) {
   dom.toast.textContent = msg;
   dom.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 1800);
 }
 
-function fallbackCopy(text) {
+function showErrorRescue() {
+  try {
+    if (!dom.errorRescue) return;
+    const t = typeof tr === 'function' ? tr() : null;
+    if (dom.errorRescueMsg) dom.errorRescueMsg.textContent = t?.errorTitle || 'Something went wrong.';
+    if (dom.errorResetBtn) dom.errorResetBtn.textContent = t?.errorReset || 'Reset settings';
+    if (dom.errorReloadBtn) dom.errorReloadBtn.textContent = t?.errorReload || 'Reload';
+    if (dom.errorCloseBtn) dom.errorCloseBtn.setAttribute('aria-label', t?.errorClose || 'Dismiss');
+    dom.errorRescue.hidden = false;
+  } catch { /* Never throw from rescue banner */ }
+}
+
+function copyTextWithFeedback(text, successMsg) {
+  const t = tr();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast(successMsg || t.toastCopied);
+    }).catch(() => fallbackCopy(text, successMsg));
+  } else {
+    fallbackCopy(text, successMsg);
+  }
+}
+
+function fallbackCopy(text, successMsg) {
   const t = tr();
   const ta = document.createElement('textarea');
   ta.value = text;
@@ -906,7 +941,7 @@ function fallbackCopy(text) {
   ta.select();
   try {
     document.execCommand('copy');
-    showToast(t.toastCopied);
+    showToast(successMsg || t.toastCopied);
   } catch {
     showToast(t.toastManualCopy);
   }
@@ -932,13 +967,79 @@ window.addEventListener('languagechange', () => {
   if (!langChoice) translate();
 });
 
-dom.help.onclick = () => dom.helpDialog.showModal();
-dom.openLawBtn.onclick = () => dom.lawDialog.showModal();
+dom.help.onclick = () => {
+  if (dom.lawDialog.open) dom.lawDialog.close();
+  dom.helpDialog.showModal();
+};
+dom.openLawBtn.onclick = () => {
+  if (dom.helpDialog.open) dom.helpDialog.close();
+  dom.lawDialog.showModal();
+};
 for (const dlg of [dom.helpDialog, dom.lawDialog]) {
   dlg.addEventListener('click', e => {
     if (e.target === dlg) dlg.close();
   });
 }
+
+// R053 Share button inside Help dialog (clean canonical URL, never leaks meter readings)
+dom.shareApp.addEventListener('click', () => {
+  const t = tr();
+  if (navigator.share) {
+    navigator.share({ title: t.pageTitle, text: t.shareTextBody, url: SHARE_URL })
+      .catch(err => {
+        if (err && err.name === 'AbortError') return;
+        copyTextWithFeedback(SHARE_URL, t.toastUrlCopied);
+      });
+    return;
+  }
+  copyTextWithFeedback(SHARE_URL, t.toastUrlCopied);
+});
+
+// Unified '?' shortcut to toggle Help dialog (ignored while typing in form fields)
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+  if (e.key === '?') {
+    e.preventDefault();
+    if (dom.helpDialog.open) {
+      dom.helpDialog.close();
+    } else {
+      if (dom.lawDialog.open) dom.lawDialog.close();
+      dom.helpDialog.showModal();
+    }
+  }
+});
+
+// Global error escape hatch
+window.addEventListener('error', showErrorRescue);
+window.addEventListener('unhandledrejection', showErrorRescue);
+
+dom.errorResetBtn.addEventListener('click', () => {
+  try {
+    localStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(LANG_KEY);
+  } catch { /* ignore */ }
+  state = { ...defaultState };
+  langChoice = null;
+  dirty = false;
+  dom.errorRescue.hidden = true;
+  try {
+    syncControls();
+    translate();
+    showToast(tr().toastResetDone);
+  } catch {
+    history.go(0);
+  }
+});
+
+dom.errorReloadBtn.addEventListener('click', () => {
+  history.go(0);
+});
+
+dom.errorCloseBtn.addEventListener('click', () => {
+  dom.errorRescue.hidden = true;
+});
 
 dom.presetStrip.addEventListener('click', e => {
   const btn = e.target.closest('.preset-btn');
@@ -975,14 +1076,14 @@ dom.modeSegment.addEventListener('click', e => {
 dom.prevMeter.addEventListener('input', () => {
   state.prevMeter = Math.max(0, Math.min(999999, parseFloat(dom.prevMeter.value) || 0));
   markCustom();
-  syncControls();
+  dom.presetStrip.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
   render();
 });
 
 dom.currMeter.addEventListener('input', () => {
   state.currMeter = Math.max(0, Math.min(999999, parseFloat(dom.currMeter.value) || 0));
   markCustom();
-  syncControls();
+  dom.presetStrip.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
   render();
 });
 
@@ -1117,17 +1218,13 @@ dom.downloadBtn.addEventListener('click', () => {
 });
 
 dom.copyBtn.addEventListener('click', () => {
-  const t = tr();
-  const text = dom.shareText.value;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
-      showToast(t.toastCopied);
-    }).catch(() => fallbackCopy(text));
-  } else {
-    fallbackCopy(text);
-  }
+  copyTextWithFeedback(dom.shareText.value, tr().toastCopied);
 });
 
 // Boot
-syncControls();
-translate();
+try {
+  syncControls();
+  translate();
+} catch {
+  showErrorRescue();
+}

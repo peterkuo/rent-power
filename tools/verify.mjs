@@ -344,7 +344,7 @@ test('Taipower 2025/10 tiers and cross-month seasonal day pro-ration', () => {
   const code = read('app.js').split('// Boot')[0];
   const noop = () => ({ addEventListener() {}, querySelectorAll: () => [], add() {}, setAttribute() {}, replaceChildren() {}, append() {}, appendChild() {}, classList: { add() {}, remove() {}, toggle() {} }, style: {}, options: [{ textContent: '' }] });
   const sandbox = {
-    document: { getElementById: () => noop(), querySelectorAll: () => [], documentElement: { lang: 'en', dir: 'ltr' }, title: '', createElement: () => noop() },
+    document: { addEventListener() {}, getElementById: () => noop(), querySelectorAll: () => [], documentElement: { lang: 'en', dir: 'ltr' }, title: '', createElement: () => noop() },
     window: { addEventListener() {} },
     navigator: { languages: ['en'], language: 'en' },
     location: { search: '', protocol: 'https:', href: 'https://example.org/' },
@@ -376,4 +376,30 @@ test('Taipower 2025/10 tiers and cross-month seasonal day pro-ration', () => {
   assert.equal(countSeasonDays('2026-11-01', '2026-10-01').reason, 'order');
   assert.equal(countSeasonDays('2025-01-01', '2026-02-01').reason, 'range');
   assert.equal(countSeasonDays('2026-02-30', '2026-03-05').reason, 'invalid');
+});
+
+test('R2 compliance: OG tags, R053 share in Help, schemaVersion, rescue hatch, tokens & reduced-motion', () => {
+  const html = read('index.html');
+  const css = read('style.css');
+  const js = read('app.js');
+  assert.match(html, /property="og:type"\s+content="website"/);
+  assert.match(html, /property="og:title"\s+content="/);
+  assert.match(html, /property="og:description"\s+content="/);
+  assert.match(html, /<dialog id="helpDialog"[\s\S]*?id="shareApp"[\s\S]*?<\/dialog>/);
+  assert.match(html, /id="errorRescue"[^>]*hidden/);
+  for (const token of ['--bg:', '--surface:', '--ink:', '--accent:', '--line:', '--radius:', '--tap-min:']) {
+    assert.ok(css.includes(token), 'Missing CSS token ' + token);
+  }
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(js, /SCHEMA_VERSION\s*=\s*2/);
+  assert.match(js, /addEventListener\('error'/);
+  assert.match(js, /addEventListener\('unhandledrejection'/);
+  assert.match(js, /e\.key === '\?'/);
+  assert.match(js, /navigator\.share/);
+  assert.doesNotMatch(js, /localStorage\.clear\(|location\.reload/);
+  for (const [lang, t] of Object.entries(messages)) {
+    if (lang === 'en') continue;
+    assert.notEqual(t.shareApp, messages.en.shareApp, lang + ' shareApp should be localized');
+    assert.notEqual(t.errorTitle, messages.en.errorTitle, lang + ' errorTitle should be localized');
+  }
 });

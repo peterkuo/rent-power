@@ -164,7 +164,15 @@ const appCopy = {
     "law4Lead": "Transparency & common area fees: ",
     "law4Body": "Common area power not merged into the unit bill cannot be billed separately. Landlords must share usage and average rate info; tenants can also check Taipower’s rental inquiry portal.",
     "law5Lead": "Penalties: ",
-    "law5Body": "Under Article 56-1 of the Consumer Protection Act, failure to correct after notice carries NT$30,000–300,000 fines, escalating to NT$50,000–500,000 per repeat violation. Call 1950 or contact your local Land Administration office."
+    "law5Body": "Under Article 56-1 of the Consumer Protection Act, failure to correct after notice carries NT$30,000–300,000 fines, escalating to NT$50,000–500,000 per repeat violation. Call 1950 or contact your local Land Administration office.",
+    "shareApp": "↗ Share this tool",
+    "shareTextBody": "Check Taiwan rental electricity rates against Taipower's 6-tier progressive tariffs offline.",
+    "toastUrlCopied": "🔗 Link copied!",
+    "errorTitle": "Something went wrong.",
+    "errorReset": "Reset settings",
+    "errorReload": "Reload",
+    "errorClose": "Dismiss",
+    "toastResetDone": "Settings reset."
   },
   "zh-TW": {
     "brandSub": "租屋電費級距對帳器",
@@ -328,7 +336,15 @@ const appCopy = {
     "law4Lead": "公電與透明義務：",
     "law4Body": "未申辦併入電費單之公電不得額外收取；房東須提供平均電價與用電度數資訊，房客也可向台電「住宅租屋電費查詢專區」自行查核。",
     "law5Lead": "違規罰則：",
-    "law5Body": "違反且經限期改正仍拒不改正者，依《消費者保護法》第 56 條之 1 處 3 萬～30 萬元罰鍰；仍不改正者按次處 5 萬～50 萬元。可撥打 1950 或向地方地政局申訴。"
+    "law5Body": "違反且經限期改正仍拒不改正者，依《消費者保護法》第 56 條之 1 處 3 萬～30 萬元罰鍰；仍不改正者按次處 5 萬～50 萬元。可撥打 1950 或向地方地政局申訴。",
+    "shareApp": "↗ 分享這個工具",
+    "shareTextBody": "免費離線核對台灣租屋電費與台電 6 段累進費率，一鍵產生對帳圖卡。",
+    "toastUrlCopied": "🔗 已複製網址！",
+    "errorTitle": "發生未預期錯誤。",
+    "errorReset": "重設設定",
+    "errorReload": "重新載入",
+    "errorClose": "關閉提示",
+    "toastResetDone": "已重設設定。"
   },
   "zh-CN": {
     "brandSub": "台湾租房电费阶梯对账器",
@@ -492,7 +508,15 @@ const appCopy = {
     "law4Lead": "公摊与透明义务：",
     "law4Body": "未并入电费单的公摊电费不得额外收取；房东须提供度电均价信息，也可向台电查询。",
     "law5Lead": "违规罚则：",
-    "law5Body": "拒不改正者依《消费者保护法》第 56 条之 1 处 3 万～30 万新台币罚款，按次最高 5 万～50 万元；可拨打 1950 申诉。"
+    "law5Body": "拒不改正者依《消费者保护法》第 56 条之 1 处 3 万～30 万新台币罚款，按次最高 5 万～50 万元；可拨打 1950 申诉。",
+    "shareApp": "↗ 分享这个工具",
+    "shareTextBody": "免费离线核对台湾租房电费与台电 6 段累进费率，一键生成对账图卡。",
+    "toastUrlCopied": "🔗 已复制网址！",
+    "errorTitle": "发生意外错误。",
+    "errorReset": "重置设置",
+    "errorReload": "重新加载",
+    "errorClose": "关闭提示",
+    "toastResetDone": "已重置设置。"
   },
   "ja": {
     "brandSub": "台湾賃貸電気代チェッカー",
@@ -656,7 +680,15 @@ const appCopy = {
     "law4Lead": "共用電と情報開示：",
     "law4Body": "請求書に含まれない共用電費の別途請求は不可。大家は単価と使用量を提示する義務があります。",
     "law5Lead": "罰則：",
-    "law5Body": "是正命令に応じない場合、消費者保護法第56条の1により3万〜30万台湾元（反復5万〜50万元）の過料。相談は1950へ。"
+    "law5Body": "是正命令に応じない場合、消費者保護法第56条の1により3万〜30万台湾元（反復5万〜50万元）の過料。相談は1950へ。",
+    "shareApp": "↗ このツールを共有",
+    "shareTextBody": "台湾の賃貸電気代を台電6段階累進料金とオフラインで簡単に比較できます。",
+    "toastUrlCopied": "🔗 リンクをコピーしました！",
+    "errorTitle": "予期しないエラーが発生しました。",
+    "errorReset": "設定をリセット",
+    "errorReload": "再読み込み",
+    "errorClose": "閉じる",
+    "toastResetDone": "設定をリセットしました。"
   },
   "ko": {
     "brandSub": "대만 임대 전기요금 계산기",
@@ -820,7 +852,15 @@ const appCopy = {
     "law4Lead": "공용 전기·투명성: ",
     "law4Body": "미통합 공용 전기료 별도 부과 불가. 집주인은 사용량·평균 단가를 공개해야 합니다.",
     "law5Lead": "벌칙: ",
-    "law5Body": "시정 불응 시 소비자보호법 제56조의1에 따라 3만~30만 대만달러(반복 5만~50만) 과태료. 1950 상담 가능."
+    "law5Body": "시정 불응 시 소비자보호법 제56조의1에 따라 3만~30만 대만달러(반복 5만~50만) 과태료. 1950 상담 가능.",
+    "shareApp": "↗ 이 도구 공유",
+    "shareTextBody": "대만 월세 전기요금을 타이파워 6단계 누진 요금표와 오프라인으로 비교하세요.",
+    "toastUrlCopied": "🔗 링크가 복사되었습니다!",
+    "errorTitle": "예기치 않은 오류가 발생했습니다.",
+    "errorReset": "설정 초기화",
+    "errorReload": "새로고침",
+    "errorClose": "닫기",
+    "toastResetDone": "설정이 초기화되었습니다."
   },
   "es": {
     "brandSub": "Auditor de luz para alquiler en Taiwán",
@@ -984,7 +1024,15 @@ const appCopy = {
     "law4Lead": "Transparencia: ",
     "law4Body": "Prohibido cobrar áreas comunes no integradas. El casero debe mostrar consumo y tarifa media.",
     "law5Lead": "Sanciones: ",
-    "law5Body": "Multas de NT$30,000–300,000 (reincidencia NT$50,000–500,000). Línea 1950."
+    "law5Body": "Multas de NT$30,000–300,000 (reincidencia NT$50,000–500,000). Línea 1950.",
+    "shareApp": "↗ Compartir esta herramienta",
+    "shareTextBody": "Compara las tarifas eléctricas de alquiler en Taiwán con los 6 tramos de Taipower sin conexión.",
+    "toastUrlCopied": "🔗 ¡Enlace copiado!",
+    "errorTitle": "Ocurrió un error inesperado.",
+    "errorReset": "Restablecer",
+    "errorReload": "Recargar",
+    "errorClose": "Cerrar",
+    "toastResetDone": "Configuración restablecida."
   },
   "pt": {
     "brandSub": "Auditor de energia para aluguel em Taiwan",
@@ -1148,7 +1196,15 @@ const appCopy = {
     "law4Lead": "Transparência: ",
     "law4Body": "Áreas comuns não integradas não podem ser cobradas à parte.",
     "law5Lead": "Multas: ",
-    "law5Body": "NT$30.000–300.000 (reincidência NT$50.000–500.000). Disque 1950."
+    "law5Body": "NT$30.000–300.000 (reincidência NT$50.000–500.000). Disque 1950.",
+    "shareApp": "↗ Compartilhar ferramenta",
+    "shareTextBody": "Compare a conta de luz de aluguel em Taiwan com as 6 faixas da Taipower offline.",
+    "toastUrlCopied": "🔗 Link copiado!",
+    "errorTitle": "Algo deu errado.",
+    "errorReset": "Redefinir",
+    "errorReload": "Recarregar",
+    "errorClose": "Fechar",
+    "toastResetDone": "Configurações redefinidas."
   },
   "fr": {
     "brandSub": "Contrôle d’électricité locative à Taïwan",
@@ -1312,7 +1368,15 @@ const appCopy = {
     "law4Lead": "Transparence : ",
     "law4Body": "Les charges communes non intégrées sont exclues.",
     "law5Lead": "Sanctions : ",
-    "law5Body": "Amendes de NT$30 000–300 000 (récidive NT$50 000–500 000). Ligne 1950."
+    "law5Body": "Amendes de NT$30 000–300 000 (récidive NT$50 000–500 000). Ligne 1950.",
+    "shareApp": "↗ Partager cet outil",
+    "shareTextBody": "Comparez hors ligne le tarif d’électricité locatif à Taïwan avec les 6 tranches de Taipower.",
+    "toastUrlCopied": "🔗 Lien copié !",
+    "errorTitle": "Une erreur inattendue est survenue.",
+    "errorReset": "Réinitialiser",
+    "errorReload": "Recharger",
+    "errorClose": "Fermer",
+    "toastResetDone": "Paramètres réinitialisés."
   },
   "de": {
     "brandSub": "Mietstrom-Prüfer für Taiwan",
@@ -1476,7 +1540,15 @@ const appCopy = {
     "law4Lead": "Transparenz: ",
     "law4Body": "Nicht integrierte Gemeinschaftskosten sind unzulässig.",
     "law5Lead": "Bußgelder: ",
-    "law5Body": "NT$30.000–300.000 (Wiederholung NT$50.000–500.000). Hotline 1950."
+    "law5Body": "NT$30.000–300.000 (Wiederholung NT$50.000–500.000). Hotline 1950.",
+    "shareApp": "↗ Dieses Tool teilen",
+    "shareTextBody": "Vergleichen Sie Miet-Strompreise in Taiwan offline mit den 6 Stufen von Taipower.",
+    "toastUrlCopied": "🔗 Link kopiert!",
+    "errorTitle": "Etwas ist schiefgelaufen.",
+    "errorReset": "Zurücksetzen",
+    "errorReload": "Neu laden",
+    "errorClose": "Schließen",
+    "toastResetDone": "Einstellungen zurückgesetzt."
   },
   "it": {
     "brandSub": "Verifica bolletta luce a Taiwan",
@@ -1640,7 +1712,15 @@ const appCopy = {
     "law4Lead": "Trasparenza: ",
     "law4Body": "Escluse le spese comuni non integrate.",
     "law5Lead": "Sanzioni: ",
-    "law5Body": "NT$30.000–300.000 (recidiva NT$50.000–500.000). Numero 1950."
+    "law5Body": "NT$30.000–300.000 (recidiva NT$50.000–500.000). Numero 1950.",
+    "shareApp": "↗ Condividi questo strumento",
+    "shareTextBody": "Confronta offline le tariffe elettriche in affitto a Taiwan con i 6 scaglioni Taipower.",
+    "toastUrlCopied": "🔗 Link copiato!",
+    "errorTitle": "Si è verificato un errore.",
+    "errorReset": "Ripristina",
+    "errorReload": "Ricarica",
+    "errorClose": "Chiudi",
+    "toastResetDone": "Impostazioni ripristinate."
   },
   "ru": {
     "brandSub": "Проверка счета за свет на Тайване",
@@ -1804,7 +1884,15 @@ const appCopy = {
     "law4Lead": "Прозрачность: ",
     "law4Body": "Нельзя отдельно начислять не включенные общие расходы.",
     "law5Lead": "Штрафы: ",
-    "law5Body": "NT$30 000–300 000 (повторно NT$50 000–500 000). Линия 1950."
+    "law5Body": "NT$30 000–300 000 (повторно NT$50 000–500 000). Линия 1950.",
+    "shareApp": "↗ Поделиться",
+    "shareTextBody": "Сравнивайте тарифы на электричество при аренде на Тайване с 6 ступенями Taipower офлайн.",
+    "toastUrlCopied": "🔗 Ссылка скопирована!",
+    "errorTitle": "Произошла ошибка.",
+    "errorReset": "Сбросить",
+    "errorReload": "Перезагрузить",
+    "errorClose": "Закрыть",
+    "toastResetDone": "Настройки сброшены."
   },
   "tr": {
     "brandSub": "Tayvan kira elektrik denetleyicisi",
@@ -1968,7 +2056,15 @@ const appCopy = {
     "law4Lead": "Şeffaflık: ",
     "law4Body": "Dahil edilmemiş ortak elektrik ayrı alınamaz.",
     "law5Lead": "Cezalar: ",
-    "law5Body": "NT$30.000–300.000 (tekrarı NT$50.000–500.000). Hat 1950."
+    "law5Body": "NT$30.000–300.000 (tekrarı NT$50.000–500.000). Hat 1950.",
+    "shareApp": "↗ Bu aracı paylaş",
+    "shareTextBody": "Tayvan kira elektrik tarifelerini Taipower'ın 6 kademeli tarifesiyle çevrimdışı karşılaştırın.",
+    "toastUrlCopied": "🔗 Bağlantı kopyalandı!",
+    "errorTitle": "Beklenmeyen bir hata oluştu.",
+    "errorReset": "Ayarları sıfırla",
+    "errorReload": "Yeniden yükle",
+    "errorClose": "Kapat",
+    "toastResetDone": "Ayarlar sıfırlandı."
   },
   "ar": {
     "brandSub": "مدقق فاتورة كهرباء الإيجار في تايوان",
@@ -2132,7 +2228,15 @@ const appCopy = {
     "law4Lead": "الشفافية: ",
     "law4Body": "لا يُسمح بتحصيل كهرباء المرافق المشتركة غير المدمجة.",
     "law5Lead": "الغرامات: ",
-    "law5Body": "NT$30,000–300,000 (وعند التكرار NT$50,000–500,000). الرقم 1950."
+    "law5Body": "NT$30,000–300,000 (وعند التكرار NT$50,000–500,000). الرقم 1950.",
+    "shareApp": "↗ مشاركة هذه الأداة",
+    "shareTextBody": "قارن تعرفة كهرباء الإيجار في تايوان بشرائح Taipower الست دون اتصال بالإنترنت.",
+    "toastUrlCopied": "🔗 تم نسخ الرابط!",
+    "errorTitle": "حدث خطأ غير متوقع.",
+    "errorReset": "إعادة التعيين",
+    "errorReload": "إعادة التحميل",
+    "errorClose": "إغلاق",
+    "toastResetDone": "تمت إعادة تعيين الإعدادات."
   },
   "hi": {
     "brandSub": "ताइवान किराया बिजली जांचक",
@@ -2296,7 +2400,15 @@ const appCopy = {
     "law4Lead": "पारदर्शिता: ",
     "law4Body": "अलग से साझा बिजली शुल्क नहीं लिया जा सकता।",
     "law5Lead": "जुर्माना: ",
-    "law5Body": "NT$30,000–300,000 (दोबारा NT$50,000–500,000)। हेल्पलाइन 1950।"
+    "law5Body": "NT$30,000–300,000 (दोबारा NT$50,000–500,000)। हेल्पलाइन 1950।",
+    "shareApp": "↗ यह टूल साझा करें",
+    "shareTextBody": "ताइवान किराया बिजली दरों की Taipower के 6-स्तरीय टैरिफ से ऑफ़लाइन तुलना करें।",
+    "toastUrlCopied": "🔗 लिंक कॉपी हो गया!",
+    "errorTitle": "कुछ गलत हो गया।",
+    "errorReset": "सेटिंग रीसेट करें",
+    "errorReload": "पुनः लोड करें",
+    "errorClose": "बंद करें",
+    "toastResetDone": "सेटिंग रीसेट हो गई।"
   },
   "bn": {
     "brandSub": "তাইওয়ান ভাড়া বিদ্যুৎ হিসাব",
@@ -2460,7 +2572,15 @@ const appCopy = {
     "law4Lead": "স্বচ্ছতা: ",
     "law4Body": "আলাদা করে সাধারণ বিদ্যুৎ বিল নেওয়া যাবে না।",
     "law5Lead": "জরিমানা: ",
-    "law5Body": "NT$30,000–300,000 (পুনরায় NT$50,000–500,000)। হটলাইন 1950।"
+    "law5Body": "NT$30,000–300,000 (পুনরায় NT$50,000–500,000)। হটলাইন 1950।",
+    "shareApp": "↗ এই টুলটি শেয়ার করুন",
+    "shareTextBody": "তাইওয়ানের ভাড়া বাড়ির বিদ্যুৎ বিল অফলাইনে Taipower-এর ৬-ধাপের ট্যারিফের সাথে যাচাই করুন।",
+    "toastUrlCopied": "🔗 লিংক কপি হয়েছে!",
+    "errorTitle": "কিছু সমস্যা হয়েছে।",
+    "errorReset": "রিসেট করুন",
+    "errorReload": "রিলোড করুন",
+    "errorClose": "বন্ধ করুন",
+    "toastResetDone": "সেটিংস রিসেট হয়েছে।"
   },
   "id": {
     "brandSub": "Cek Listrik Sewa Taiwan",
@@ -2624,7 +2744,15 @@ const appCopy = {
     "law4Lead": "Transparansi: ",
     "law4Body": "Listrik umum yang tidak tergabung dilarang ditagih terpisah.",
     "law5Lead": "Denda: ",
-    "law5Body": "NT$30.000–300.000 (berulang NT$50.000–500.000). Hubungi 1950."
+    "law5Body": "NT$30.000–300.000 (berulang NT$50.000–500.000). Hubungi 1950.",
+    "shareApp": "↗ Bagikan alat ini",
+    "shareTextBody": "Bandingkan tarif listrik sewa di Taiwan dengan 6 tingkat tarif Taipower secara offline.",
+    "toastUrlCopied": "🔗 Tautan disalin!",
+    "errorTitle": "Terjadi kesalahan.",
+    "errorReset": "Reset pengaturan",
+    "errorReload": "Muat ulang",
+    "errorClose": "Tutup",
+    "toastResetDone": "Pengaturan direset."
   },
   "vi": {
     "brandSub": "Kiểm tra tiền điện trọ Đài Loan",
@@ -2788,7 +2916,15 @@ const appCopy = {
     "law4Lead": "Minh bạch: ",
     "law4Body": "Không được thu riêng điện công cộng chưa gộp.",
     "law5Lead": "Xử phạt: ",
-    "law5Body": "NT$30.000–300.000 (tái phạm NT$50.000–500.000). Gọi 1950."
+    "law5Body": "NT$30.000–300.000 (tái phạm NT$50.000–500.000). Gọi 1950.",
+    "shareApp": "↗ Chia sẻ công cụ này",
+    "shareTextBody": "So sánh giá điện thuê trọ Đài Loan với biểu giá 6 bậc của Taipower ngoại tuyến.",
+    "toastUrlCopied": "🔗 Đã sao chép liên kết!",
+    "errorTitle": "Đã xảy ra lỗi.",
+    "errorReset": "Đặt lại",
+    "errorReload": "Tải lại",
+    "errorClose": "Đóng",
+    "toastResetDone": "Đã đặt lại cài đặt."
   },
   "th": {
     "brandSub": "เช็กค่าไฟห้องเช่าไต้หวัน",
@@ -2952,7 +3088,15 @@ const appCopy = {
     "law4Lead": "ความโปร่งใส: ",
     "law4Body": "ห้ามเก็บค่าไฟส่วนกลางที่ไม่ได้รวมในบิลแยกต่างหาก",
     "law5Lead": "บทลงโทษ: ",
-    "law5Body": "NT$30,000–300,000 (ทำซ้ำ NT$50,000–500,000) โทร 1950"
+    "law5Body": "NT$30,000–300,000 (ทำซ้ำ NT$50,000–500,000) โทร 1950",
+    "shareApp": "↗ แชร์เครื่องมือนี้",
+    "shareTextBody": "เปรียบเทียบค่าไฟเช่าในไต้หวันกับอัตราขั้นบันได 6 ระดับของ Taipower แบบออฟไลน์",
+    "toastUrlCopied": "🔗 คัดลอกลิงก์แล้ว!",
+    "errorTitle": "เกิดข้อผิดพลาด",
+    "errorReset": "รีเซ็ตการตั้งค่า",
+    "errorReload": "โหลดใหม่",
+    "errorClose": "ปิด",
+    "toastResetDone": "รีเซ็ตการตั้งค่าแล้ว"
   }
 };
 
