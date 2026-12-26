@@ -3,7 +3,7 @@
 ## 目標與使用情境
 - **產品名稱**：RentPower（台灣租屋電費級距對帳器）
 - **資料夾／儲存庫／Pages 路徑**：`rent-power`（`https://peterkuo.github.io/rent-power/`）
-- **版本**：`v003 · Beta`（已完成 `webapp-kit` `d6540e5` R2 規範升級、四層知識庫、R053 分享鈕、UI 對比度與觸控打磨、CI 與 `v002` 封存；保留 `Beta` 待實體手機驗收完成後轉正）
+- **版本**：`v005`（已於 `v004` 轉正畢業並補上回饋連結；`v005` 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕：手機置頂精簡判決條、預設改為單月月結防呆、去主介面 Emoji 與 80/20 減法、Canvas 轉 `<img>` 支援 LINE/iOS 長按存圖、手寫文案保護、情境套用 Undo、輸入空值防暴衝、`rAF` 節流、共用總錶預設提醒＋反推整棟合理度數與 `R098` Top Layer Toast）
 - **使用情境**：協助台灣租屋族以電錶度數或滑桿在 3 秒內核對房東收費與台電 6 段累進電價（支援夏月／非夏月／6/1 與 10/1 跨季按天數比例分攤、雙月／單月、2–8 間分租共用總錶模擬），並一鍵匯出 `1080×1350` PNG 核對圖卡與可貼上 LINE / Threads 的對帳文案。
 
 ## 使用者已確認的偏好、專案例外及原因
@@ -44,10 +44,12 @@ node tools/publish.mjs         # 乾淨 main 發布與核對（會同步 webApps
 - 公開清單 `webApps`：**留給協調者統一同步**（本輪未修改 `webApps`，待協調者批次將 `app47` 版號同步至 `v003`）。
 
 ## 已測項目與結果、實機待測項目
-- `node --check`：全數 JS 檔語法通過。
-- `node --test tools/verify.mjs`：**21/21 PASS**（0 fail、0 skip，含 R2 規範檢查與封存後 `history/v002.html` + `history/v001.html` 隔離驗證）。
-- 無頭 Edge CDP 煙霧測試：**13/13 PASS**（桌面 `1280×800` + 手機 `390×844` + 全 18 語系展開跨季零水平溢位 + 阿拉伯文 RTL + 主要互動目標 ≥ 44px + 電錶輸入不搶游標 + `?` 開說明 / `Esc` 關彈窗 + R053 分享鈕複製乾淨網址 & 1.8s Toast 淡出 + 官方跨季範例 `$685` & `schemaVersion: 2` + `localStorage` 重整還原 + 舊版遷移 + 損毀 JSON 安全降級 + 全域錯誤逃生出口 + `file://` 離線單檔開啟與分享；0 `console.error` / `pageerror` / HTTP ≥ 400）。
-- **實機待測**：iOS Safari 主畫面安裝與頂端安全區實機視覺、Android Chrome 安裝與 PNG 下載、LINE 貼上文案與 OG 預覽卡實機確認、GoatCounter 後台實際收件確認、GitHub Actions CI 首跑結果確認。
+- `v005` 驗證結果（2026-12-26）：
+  - `node --check app.js`、`node --check locales.js`：通過。
+  - `node --test tools/verify.mjs`：**21/21 PASS**（含新增 `computeBreakEvenKwh` 反推整棟度數精確度測試、18 語系全量鍵值與無英文回退、離線單檔 `offline.html` 同步檢查）。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-lint.mjs rent-power`：**0 error(s), 0 warn(s)**（已落實 `R098` `popover="manual"` Top Layer Toast）。
+  - `node C:\projects\webApp\webapp-kit\tools\stability-smoke.mjs rent-power`：**5/5 gates PASS**。
+- **實機待測**：iOS Safari / LINE 內建瀏覽器長按 `<img id="sharePreviewImg">` 存圖、Android Chrome 安裝與 PNG 下載、GoatCounter 後台實際收件確認。
 
 ## 已知限制與下一步
 - 不支援營業用電、時間電價（二段/三段式）及公電分攤公式；多戶總錶模擬假設各間用電相近。

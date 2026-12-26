@@ -353,8 +353,8 @@ test('Taipower 2025/10 tiers and cross-month seasonal day pro-ration', () => {
     URLSearchParams, URL, Option: function Option() {}, messages, matchLanguage: () => null, detectLanguage: () => 'en',
     RELEASE: 'v002', setTimeout, clearTimeout, Math, Number, String, Object, JSON, Date, parseFloat, parseInt
   };
-  runInNewContext(code + '\nthis.__api = { countSeasonDays, computeTaipower };', sandbox);
-  const { countSeasonDays, computeTaipower } = sandbox.__api;
+  runInNewContext(code + '\nthis.__api = { countSeasonDays, computeTaipower, computeBreakEvenKwh };', sandbox);
+  const { countSeasonDays, computeTaipower, computeBreakEvenKwh } = sandbox.__api;
 
   // Official Taipower example: Sep 13 to Nov 11 (60 days = 18 summer + 42 non-summer), 350 kWh bi-monthly
   const octSplit = countSeasonDays('2026-09-13', '2026-11-11');
@@ -376,6 +376,14 @@ test('Taipower 2025/10 tiers and cross-month seasonal day pro-ration', () => {
   assert.equal(countSeasonDays('2026-11-01', '2026-10-01').reason, 'order');
   assert.equal(countSeasonDays('2025-01-01', '2026-02-01').reason, 'range');
   assert.equal(countSeasonDays('2026-02-30', '2026-03-05').reason, 'invalid');
+
+  // Break-even whole-floor kWh verification
+  const be6 = computeBreakEvenKwh(6.0, 'summer', 'monthly', '2025');
+  assert.equal(be6.status, 'ok');
+  assert.ok(computeTaipower(be6.totalKwh, 'summer', 'monthly', '2025').avgRate >= 6.0);
+  assert.ok(computeTaipower(be6.totalKwh - 1, 'summer', 'monthly', '2025').avgRate < 6.0);
+  assert.equal(computeBreakEvenKwh(9.5, 'summer', 'monthly', '2025').status, 'above_max');
+  assert.equal(computeBreakEvenKwh(1.5, 'summer', 'monthly', '2025').status, 'below_min');
 });
 
 test('R2 compliance: OG tags, R053 share in Help, schemaVersion, rescue hatch, tokens & reduced-motion', () => {

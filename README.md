@@ -1,6 +1,6 @@
 # RentPower — Taiwan Rent Electricity Auditor
 
-**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v003 · Beta`
+**Live site:** [https://peterkuo.github.io/rent-power/](https://peterkuo.github.io/rent-power/) · **Public directory:** [More free tools](https://peterkuo.github.io/webApps/) · **Current release:** `v005`
 
 RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5–7.0/kWh) against **Taipower's 6-tier progressive residential tariff** in seconds. It supports meter reading subtraction or direct kWh sliders, summer / non-summer / **cross-season day pro-ration (Jun 1 & Oct 1)**, bi-monthly vs. monthly billing cycles, shared main-meter simulations (2–8 suites), and one-tap export of **1080×1350 PNG verification cards** and ready-to-paste **LINE / Threads messages**.
 
@@ -16,7 +16,7 @@ RentPower helps tenants in Taiwan audit landlord electricity rates (e.g., NT$5.5
 
 ## Languages (18 Locales)
 
-All product calculator copy, verdicts, legal reminders, share messages, and exported PNG cards are localized across all **18 languages** (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`), including RTL layout support for Arabic. Automatic mode follows the browser's primary language (or English if unsupported). The `Beta` tag remains while real-device checks (iOS/Android install, PNG save, LINE paste) are pending.
+All product calculator copy, verdicts, legal reminders, share messages, and exported PNG cards are localized across all **18 languages** (`en`, `zh-TW`, `zh-CN`, `ja`, `ko`, `es`, `pt`, `fr`, `de`, `it`, `ru`, `tr`, `ar`, `hi`, `bn`, `id`, `vi`, `th`), including RTL layout support for Arabic. Automatic mode follows the browser's primary language (or English if unsupported).
 
 ## Privacy & Page Views
 

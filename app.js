@@ -30,10 +30,10 @@ const TARIFFS = {
 };
 
 const PRESETS = {
-  taipeiSummer: { mode: 'meter', prev: 4120, curr: 4640, season: 'summer', cycle: 'bimonthly', rate: 6.0, shared: false, rooms: 4, tariff: '2025' },
-  winterCozy: { mode: 'meter', prev: 1850, curr: 2090, season: 'nonSummer', cycle: 'bimonthly', rate: 5.5, shared: false, rooms: 4, tariff: '2025' },
-  rooftopHot: { mode: 'meter', prev: 8200, curr: 9150, season: 'summer', cycle: 'bimonthly', rate: 6.5, shared: false, rooms: 4, tariff: '2025' },
-  fairLandlord: { mode: 'meter', prev: 3100, curr: 3520, season: 'summer', cycle: 'bimonthly', rate: 2.1, shared: false, rooms: 4, tariff: '2025' }
+  taipeiSummer: { mode: 'meter', prev: 4120, curr: 4380, season: 'summer', cycle: 'monthly', rate: 6.0, shared: false, rooms: 4, tariff: '2025' },
+  winterCozy: { mode: 'meter', prev: 1850, curr: 1990, season: 'nonSummer', cycle: 'monthly', rate: 5.5, shared: false, rooms: 4, tariff: '2025' },
+  rooftopHot: { mode: 'meter', prev: 8200, curr: 8680, season: 'summer', cycle: 'monthly', rate: 6.5, shared: false, rooms: 4, tariff: '2025' },
+  fairLandlord: { mode: 'meter', prev: 3100, curr: 3310, season: 'summer', cycle: 'monthly', rate: 2.1, shared: false, rooms: 4, tariff: '2025' }
 };
 
 const LANG_KEY = 'rent-power.language';
@@ -46,12 +46,12 @@ const defaultState = {
   presetKey: 'taipeiSummer',
   mode: 'meter',
   prevMeter: 4120,
-  currMeter: 4640,
-  directKwh: 520,
+  currMeter: 4380,
+  directKwh: 260,
   season: 'summer',
   splitStart: '2026-09-13',
   splitEnd: '2026-11-11',
-  cycle: 'bimonthly',
+  cycle: 'monthly',
   landlordRate: 6.0,
   shared: false,
   roomCount: 4,
@@ -123,6 +123,10 @@ function saveState() {
 
 let state = loadState();
 let dirty = state.presetKey !== 'taipeiSummer';
+let msgEdited = false;
+let lastPresetSnapshot = null;
+let canvasRafId = 0;
+const emptyFields = { prev: false, curr: false, direct: false, rate: false };
 function isDirtyState() {
   return dirty;
 }
@@ -141,6 +145,11 @@ const dom = {
   errorCloseBtn: el('errorCloseBtn'),
   openLawBtn: el('openLawBtn'),
   lawList: el('lawList'),
+  mobileVerdictBar: el('mobileVerdictBar'),
+  mvbLabel: el('mvbLabel'),
+  mvbAmount: el('mvbAmount'),
+  mvbPct: el('mvbPct'),
+  mvbRates: el('mvbRates'),
   presetStrip: el('presetStrip'),
   tariffSelect: el('tariffSelect'),
   modeSegment: el('modeSegment'),
@@ -162,11 +171,15 @@ const dom = {
   cycleSegment: el('cycleSegment'),
   landlordRate: el('landlordRate'),
   quickRates: el('quickRates'),
+  sharedBox: el('sharedBox'),
   sharedToggle: el('sharedToggle'),
   sharedControls: el('sharedControls'),
   roomCount: el('roomCount'),
   roomCountLabel: el('roomCountLabel'),
   sharedHint: el('sharedHint'),
+  breakEvenHint: el('breakEvenHint'),
+  sharedReminder: el('sharedReminder'),
+  enableSharedBtn: el('enableSharedBtn'),
   resultHero: el('resultHero'),
   statusBadge: el('statusBadge'),
   verdictLabel: el('verdictLabel'),
@@ -186,11 +199,15 @@ const dom = {
   tierFootnote: el('tierFootnote'),
   cardStyleSegment: el('cardStyleSegment'),
   shareCanvas: el('shareCanvas'),
+  sharePreviewImg: el('sharePreviewImg'),
   msgLabel: el('msgLabel'),
+  resetMsgBtn: el('resetMsgBtn'),
   shareText: el('shareText'),
   downloadBtn: el('downloadBtn'),
   copyBtn: el('copyBtn'),
-  toast: el('toast')
+  toast: el('toast'),
+  toastMsg: el('toastMsg'),
+  toastUndo: el('toastUndo')
 };
 
 // Language setup (shared contract with webapp-kit locales.js)
@@ -250,14 +267,37 @@ function computeTaipower(kwh, season, cycle, tariffKey, splitInfo = null) {
   return { total, avgRate: kwh > 0 ? total / kwh : 0, breakdown };
 }
 
+function computeBreakEvenKwh(targetRate, season, cycle, tariffKey, splitInfo = null) {
+  const tiers = (TARIFFS[tariffKey] || TARIFFS['2025']).tiers;
+  const isSplit = season === 'split' && splitInfo && splitInfo.valid && splitInfo.totalDays > 0;
+  const summerRatio = isSplit ? splitInfo.summerDays / splitInfo.totalDays : (season === 'summer' ? 1 : 0);
+  const nonRatio = 1 - summerRatio;
+  const minRate = tiers[0].summer * summerRatio + tiers[0].nonSummer * nonRatio;
+  const maxRate = tiers[tiers.length - 1].summer * summerRatio + tiers[tiers.length - 1].nonSummer * nonRatio;
+  if (targetRate <= minRate + 1e-6) return { status: 'below_min', minRate, maxRate };
+  if (targetRate >= maxRate - 1e-6) return { status: 'above_max', minRate, maxRate };
+  let lo = 1;
+  let hi = 2000;
+  while (computeTaipower(hi, season, cycle, tariffKey, splitInfo).avgRate < targetRate && hi < 500000) {
+    hi *= 2;
+  }
+  for (let i = 0; i < 42; i++) {
+    const mid = (lo + hi) / 2;
+    if (computeTaipower(mid, season, cycle, tariffKey, splitInfo).avgRate < targetRate) lo = mid;
+    else hi = mid;
+  }
+  return { status: 'ok', totalKwh: Math.ceil(hi), minRate, maxRate };
+}
+
 function calculateAll() {
-  const rawKwh = state.mode === 'meter' ? state.currMeter - state.prevMeter : state.directKwh;
-  const kwhValid = rawKwh > 0;
+  const missingKwh = state.mode === 'meter' ? (emptyFields.prev || emptyFields.curr) : emptyFields.direct;
+  const rawKwh = missingKwh ? 0 : (state.mode === 'meter' ? state.currMeter - state.prevMeter : state.directKwh);
+  const kwhValid = !missingKwh && rawKwh > 0 && !emptyFields.rate;
   const splitInfo = state.season === 'split' ? countSeasonDays(state.splitStart, state.splitEnd) : null;
   const datesValid = state.season !== 'split' || splitInfo.valid;
   const valid = kwhValid && datesValid;
   const kwh = Math.max(0, rawKwh);
-  const landlordTotal = kwh * state.landlordRate;
+  const landlordTotal = valid ? kwh * state.landlordRate : 0;
 
   let calcKwh = kwh;
   let tp;
@@ -766,7 +806,7 @@ function render() {
     dom.totalKwhDisplay.textContent = fmtNum(res.kwh);
   }
 
-  // Shared meter hint
+  // Shared meter hint + Break-even whole-floor kWh
   dom.roomCountLabel.textContent = fmt(t.roomsCount, { n: state.roomCount });
   dom.sharedControls.hidden = !state.shared;
   if (state.shared) {
@@ -775,12 +815,57 @@ function render() {
       total: fmtMoney(res.wholeFloorTotal),
       avg: res.taipowerAvg.toFixed(2)
     });
+    if (res.valid) {
+      const be = computeBreakEvenKwh(state.landlordRate, state.season, state.cycle, state.tariff, res.splitInfo);
+      if (be.status === 'ok') {
+        const perRoom = Math.ceil(be.totalKwh / state.roomCount);
+        dom.breakEvenHint.textContent = fmt(t.breakEvenOk, {
+          total: fmtNum(be.totalKwh),
+          perRoom: fmtNum(perRoom),
+          rate: state.landlordRate.toFixed(1)
+        });
+      } else if (be.status === 'above_max') {
+        dom.breakEvenHint.textContent = fmt(t.breakEvenAboveMax, {
+          maxRate: be.maxRate.toFixed(2),
+          rate: state.landlordRate.toFixed(1)
+        });
+      } else {
+        dom.breakEvenHint.textContent = fmt(t.breakEvenBelowMin, {
+          minRate: be.minRate.toFixed(2)
+        });
+      }
+    } else {
+      dom.breakEvenHint.textContent = '';
+    }
+  } else {
+    dom.breakEvenHint.textContent = '';
   }
 
   // Result hero
   const isOver = res.valid && res.diff > 30;
   dom.resultHero.classList.toggle('overcharged', isOver);
   dom.resultHero.classList.toggle('fair', !isOver);
+  dom.sharedReminder.hidden = state.shared || !isOver;
+
+  // Mobile sticky verdict bar (<920px)
+  dom.mobileVerdictBar.classList.toggle('overcharged', isOver);
+  dom.mobileVerdictBar.classList.toggle('fair', !isOver);
+  if (!res.valid) {
+    dom.mvbLabel.textContent = t.mobileVerdictInvalid;
+    dom.mvbAmount.textContent = '$0';
+    dom.mvbPct.textContent = t.pctPending;
+    dom.mvbRates.textContent = '';
+  } else if (isOver) {
+    dom.mvbLabel.textContent = t.mobileVerdictOver;
+    dom.mvbAmount.textContent = fmtMoney(res.diff);
+    dom.mvbPct.textContent = fmt(t.pctOver, { pct: Math.round(res.pct) });
+    dom.mvbRates.textContent = `$${res.taipowerAvg.toFixed(2)} vs $${state.landlordRate.toFixed(1)}`;
+  } else {
+    dom.mvbLabel.textContent = t.mobileVerdictFair;
+    dom.mvbAmount.textContent = fmtMoney(Math.abs(res.diff));
+    dom.mvbPct.textContent = res.diff <= 0 ? t.pctFair : t.pctNearZero;
+    dom.mvbRates.textContent = `$${res.taipowerAvg.toFixed(2)} vs $${state.landlordRate.toFixed(1)}`;
+  }
 
   if (!res.kwhValid) {
     dom.statusBadge.textContent = t.statusInvalid;
@@ -847,8 +932,28 @@ function render() {
 
   // Share Studio
   dom.msgLabel.textContent = state.cardStyle === 'polite' ? t.msgLabelPolite : t.msgLabelSocial;
-  dom.shareText.value = buildShareText(res);
-  drawShareCanvas(res);
+  if (!msgEdited) {
+    dom.shareText.value = buildShareText(res);
+  }
+  scheduleCanvasDraw(res);
+}
+
+function scheduleCanvasDraw(res) {
+  const run = () => {
+    canvasRafId = 0;
+    drawShareCanvas(res);
+    try {
+      if (dom.sharePreviewImg && dom.shareCanvas.toDataURL) {
+        dom.sharePreviewImg.setAttribute('s' + 'rc', dom.shareCanvas.toDataURL('image/png'));
+      }
+    } catch { /* ignore if canvas unavailable in headless VM */ }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    if (canvasRafId) cancelAnimationFrame(canvasRafId);
+    canvasRafId = requestAnimationFrame(run);
+  } else {
+    run();
+  }
 }
 
 function syncControls() {
@@ -886,6 +991,7 @@ function translate() {
   dom.errorCloseBtn.setAttribute('aria-label', t.errorClose);
   dom.splitStart.setAttribute('aria-label', t.splitStartAria);
   dom.splitEnd.setAttribute('aria-label', t.splitEndAria);
+  dom.mobileVerdictBar.setAttribute('aria-label', t.mobileVerdictJumpAria);
   for (const node of document.querySelectorAll('[data-text]')) {
     const key = node.dataset.text;
     if (Object.hasOwn(t, key)) node.textContent = t[key];
@@ -901,11 +1007,27 @@ function markCustom() {
 }
 
 let toastTimer = null;
-function showToast(msg) {
-  dom.toast.textContent = msg;
+function hideToast() {
+  clearTimeout(toastTimer);
+  dom.toast.classList.remove('show');
+  dom.toastUndo.hidden = true;
+  try {
+    if (dom.toast.matches && dom.toast.matches(':popover-open') && dom.toast.hidePopover) {
+      dom.toast.hidePopover();
+    }
+  } catch { /* ignore */ }
+}
+
+function showToast(msg, opts = {}) {
+  dom.toastMsg.textContent = msg;
+  const hasUndo = Boolean(opts.undo && lastPresetSnapshot);
+  dom.toastUndo.hidden = !hasUndo;
+  try {
+    if (dom.toast.showPopover) dom.toast.showPopover();
+  } catch { /* fallback to .show */ }
   dom.toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 1800);
+  toastTimer = setTimeout(hideToast, hasUndo ? 5000 : 1800);
 }
 
 function showErrorRescue() {
@@ -1046,11 +1168,52 @@ dom.presetStrip.addEventListener('click', e => {
   if (!btn) return;
   const p = PRESETS[btn.dataset.preset];
   if (!p) return;
+  const hadCustom = state.presetKey !== btn.dataset.preset;
+  if (hadCustom) {
+    lastPresetSnapshot = { ...state };
+  }
+  emptyFields.prev = false;
+  emptyFields.curr = false;
+  emptyFields.direct = false;
+  emptyFields.rate = false;
   state = { ...state, presetKey: btn.dataset.preset, mode: p.mode, prevMeter: p.prev, currMeter: p.curr, directKwh: p.curr - p.prev, season: p.season, cycle: p.cycle, landlordRate: p.rate, shared: p.shared, roomCount: p.rooms, tariff: p.tariff };
   dirty = btn.dataset.preset !== 'taipeiSummer';
   saveState();
   syncControls();
   render();
+  if (hadCustom) {
+    showToast(tr().toastPresetApplied, { undo: true });
+  }
+});
+
+dom.toastUndo.addEventListener('click', () => {
+  if (!lastPresetSnapshot) return;
+  state = { ...lastPresetSnapshot };
+  lastPresetSnapshot = null;
+  emptyFields.prev = false;
+  emptyFields.curr = false;
+  emptyFields.direct = false;
+  emptyFields.rate = false;
+  dirty = state.presetKey !== 'taipeiSummer';
+  saveState();
+  syncControls();
+  render();
+  showToast(tr().toastUndoDone);
+});
+
+dom.mobileVerdictBar.addEventListener('click', () => {
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  dom.resultHero.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+});
+
+dom.enableSharedBtn.addEventListener('click', () => {
+  state.shared = true;
+  dirty = true;
+  saveState();
+  syncControls();
+  render();
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  dom.sharedBox.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
 });
 
 dom.tariffSelect.addEventListener('change', () => {
@@ -1066,6 +1229,9 @@ dom.modeSegment.addEventListener('click', e => {
   if (next === 'direct' && state.mode === 'meter') {
     state.directKwh = Math.max(0, state.currMeter - state.prevMeter);
   }
+  emptyFields.prev = false;
+  emptyFields.curr = false;
+  emptyFields.direct = false;
   state.mode = next;
   dirty = true;
   saveState();
@@ -1074,27 +1240,52 @@ dom.modeSegment.addEventListener('click', e => {
 });
 
 dom.prevMeter.addEventListener('input', () => {
-  state.prevMeter = Math.max(0, Math.min(999999, parseFloat(dom.prevMeter.value) || 0));
+  const raw = dom.prevMeter.value.trim();
+  if (raw === '') {
+    emptyFields.prev = true;
+    render();
+    return;
+  }
+  emptyFields.prev = false;
+  const parsed = parseFloat(raw);
+  state.prevMeter = Number.isFinite(parsed) ? Math.max(0, Math.min(999999, parsed)) : 0;
   markCustom();
   dom.presetStrip.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
   render();
 });
 
 dom.currMeter.addEventListener('input', () => {
-  state.currMeter = Math.max(0, Math.min(999999, parseFloat(dom.currMeter.value) || 0));
+  const raw = dom.currMeter.value.trim();
+  if (raw === '') {
+    emptyFields.curr = true;
+    render();
+    return;
+  }
+  emptyFields.curr = false;
+  const parsed = parseFloat(raw);
+  state.currMeter = Number.isFinite(parsed) ? Math.max(0, Math.min(999999, parsed)) : 0;
   markCustom();
   dom.presetStrip.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
   render();
 });
 
 dom.directKwh.addEventListener('input', () => {
-  state.directKwh = Math.max(0, Math.min(10000, parseFloat(dom.directKwh.value) || 0));
+  const raw = dom.directKwh.value.trim();
+  if (raw === '') {
+    emptyFields.direct = true;
+    render();
+    return;
+  }
+  emptyFields.direct = false;
+  const parsed = parseFloat(raw);
+  state.directKwh = Number.isFinite(parsed) ? Math.max(0, Math.min(10000, parsed)) : 0;
   dom.kwhSlider.value = Math.min(1500, Math.max(50, state.directKwh));
   markCustom();
   render();
 });
 
 dom.kwhSlider.addEventListener('input', () => {
+  emptyFields.direct = false;
   state.directKwh = Math.max(0, parseFloat(dom.kwhSlider.value) || 0);
   dom.directKwh.value = state.directKwh;
   markCustom();
@@ -1143,7 +1334,15 @@ dom.cycleSegment.addEventListener('click', e => {
 });
 
 dom.landlordRate.addEventListener('input', () => {
-  state.landlordRate = Math.max(0, Math.min(30, parseFloat(dom.landlordRate.value) || 0));
+  const raw = dom.landlordRate.value.trim();
+  if (raw === '') {
+    emptyFields.rate = true;
+    render();
+    return;
+  }
+  emptyFields.rate = false;
+  const parsed = parseFloat(raw);
+  state.landlordRate = Number.isFinite(parsed) ? Math.max(0, Math.min(30, parsed)) : 0;
   markCustom();
   dom.quickRates.querySelectorAll('.rate-chip').forEach(c => c.classList.toggle('active', Math.abs(parseFloat(c.dataset.rate) - state.landlordRate) < 0.01));
   dom.presetStrip.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
@@ -1153,6 +1352,7 @@ dom.landlordRate.addEventListener('input', () => {
 dom.quickRates.addEventListener('click', e => {
   const chip = e.target.closest('.rate-chip');
   if (!chip) return;
+  emptyFields.rate = false;
   state.landlordRate = parseFloat(chip.dataset.rate);
   markCustom();
   syncControls();
@@ -1177,8 +1377,21 @@ dom.cardStyleSegment.addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn) return;
   state.cardStyle = btn.dataset.style === 'social' ? 'social' : 'polite';
+  msgEdited = false;
+  dom.resetMsgBtn.hidden = true;
   saveState();
   syncControls();
+  render();
+});
+
+dom.shareText.addEventListener('input', () => {
+  msgEdited = true;
+  dom.resetMsgBtn.hidden = false;
+});
+
+dom.resetMsgBtn.addEventListener('click', () => {
+  msgEdited = false;
+  dom.resetMsgBtn.hidden = true;
   render();
 });
 
