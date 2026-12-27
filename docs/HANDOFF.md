@@ -56,3 +56,5 @@ node tools/publish.mjs         # 乾淨 main 發布與核對（會同步 webApps
 - 下一步：
   1. 由協調者統一同步 `webApps` 公開清單 `app47` 至 `v003`（維持 `data-beta`）。
   2. 完成實體手機驗收後，升版 `v004` 移除 `Beta` 標記與 `betaNotice` 並同步移除 `webApps` 的 `data-beta`。
+
+- 2026-12-27 (v006): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
